@@ -276,9 +276,20 @@ export class MailWriteService {
     });
   }
 
-  private async writeAboveQuote(draftId: string, html: string): Promise<void> {
+  /**
+   * The draft's body as HTML. Graph keeps a reply or forward to a plain-text
+   * message as text; written back as HTML unchanged, its line breaks vanish and
+   * the quoted thread shows as one paragraph. So text is escaped and its line
+   * breaks turned into <br> first.
+   */
+  private async draftBodyHtml(draftId: string): Promise<string> {
     const current = await this.graph.api(messagePath(draftId)).select(['body']).get();
-    const content = prependToBody(current?.body?.content ?? '', html);
+    const content: string = current?.body?.content ?? '';
+    return String(current?.body?.contentType ?? '').toLowerCase() === 'text' ? toHtml(content, 'text') : content;
+  }
+
+  private async writeAboveQuote(draftId: string, html: string): Promise<void> {
+    const content = prependToBody(await this.draftBodyHtml(draftId), html);
     await this.graph.api(messagePath(draftId)).patch({ body: { contentType: 'HTML', content } });
   }
 
@@ -381,8 +392,7 @@ export class MailWriteService {
   private async insertLink(draftId: string, url: string): Promise<AttachResult> {
     const link = `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`;
     await this.call('drafts', async () => {
-      const current = await this.graph.api(messagePath(draftId)).select(['body']).get();
-      const content = insertAboveQuote(current?.body?.content ?? '', link);
+      const content = insertAboveQuote(await this.draftBodyHtml(draftId), link);
       await this.graph.api(messagePath(draftId)).patch({ body: { contentType: 'HTML', content } });
     });
     return {

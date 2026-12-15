@@ -129,6 +129,20 @@ describe('createReplyDraft', () => {
     expect(content).toContain('<div id="quoted">');
   });
 
+  it('keeps the line breaks of a plain-text message it replies to', async () => {
+    // Graph returns the draft body as text when the original was plain text.
+    const { svc, requests } = service((r) => {
+      if (r.method === 'POST') return { id: 'REPLY1', webLink: 'https://outlook.example.com/reply' };
+      if (r.method === 'GET') return { id: 'REPLY1', body: { contentType: 'text', content: 'From: Jane Doe\r\nLine one\r\n\r\nLine <two> & more' } };
+      return { id: 'REPLY1' };
+    });
+    await svc.createReplyDraft({ messageId: 'MSG1', body: 'Thanks' });
+    const patch = requests[2].body.body;
+    expect(patch.contentType).toBe('HTML');
+    expect(patch.content).toContain('From: Jane Doe<br>Line one<br><br>Line &lt;two&gt; &amp; more');
+    expect(patch.content.indexOf('Thanks')).toBeLessThan(patch.content.indexOf('Line one'));
+  });
+
   it('uses createReplyAll for reply-all', async () => {
     const { svc, requests } = replyGraph();
     await svc.createReplyDraft({ messageId: 'MSG1', body: 'x', replyAll: true });
@@ -137,6 +151,17 @@ describe('createReplyDraft', () => {
 });
 
 describe('createForwardDraft', () => {
+  it('keeps the line breaks of a plain-text message it forwards', async () => {
+    const { svc, requests } = service((r) => {
+      if (r.method === 'POST') return { id: 'FWD1', webLink: 'https://outlook.example.com/fwd' };
+      if (r.method === 'GET') return { id: 'FWD1', body: { contentType: 'text', content: 'Line one\nLine two' } };
+      return { id: 'FWD1' };
+    });
+    await svc.createForwardDraft({ messageId: 'MSG1', to: ['jdoe@example.com'], body: 'FYI' });
+    const patch = requests.find((r) => r.method === 'PATCH')!.body.body;
+    expect(patch.content).toContain('Line one<br>Line two');
+  });
+
   it('creates the forward with its recipients, then writes the note above the forwarded message', async () => {
     const { svc, requests } = service((r) => {
       if (r.method === 'POST') return { id: 'FWD1', webLink: 'https://outlook.example.com/fwd' };
