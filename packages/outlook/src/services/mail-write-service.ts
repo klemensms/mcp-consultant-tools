@@ -285,7 +285,9 @@ export class MailWriteService {
   private async draftBodyHtml(draftId: string): Promise<string> {
     const current = await this.graph.api(messagePath(draftId)).select(['body']).get();
     const content: string = current?.body?.content ?? '';
-    return String(current?.body?.contentType ?? '').toLowerCase() === 'text' ? toHtml(content, 'text') : content;
+    if (String(current?.body?.contentType ?? '').toLowerCase() !== 'text') return content;
+    // pre-wrap keeps the indents and columns of the plain-text quote.
+    return `<div style="white-space:pre-wrap">${toHtml(content, 'text')}</div>`;
   }
 
   private async writeAboveQuote(draftId: string, html: string): Promise<void> {

@@ -137,7 +137,7 @@ describe('createReplyDraft', () => {
       return { id: 'REPLY1' };
     });
     await svc.createReplyDraft({ messageId: 'MSG1', body: 'Thanks' });
-    const patch = requests[2].body.body;
+    const patch = requests.find((r) => r.method === 'PATCH')!.body.body;
     expect(patch.contentType).toBe('HTML');
     expect(patch.content).toContain('From: Jane Doe<br>Line one<br><br>Line &lt;two&gt; &amp; more');
     expect(patch.content.indexOf('Thanks')).toBeLessThan(patch.content.indexOf('Line one'));
@@ -154,12 +154,14 @@ describe('createForwardDraft', () => {
   it('keeps the line breaks of a plain-text message it forwards', async () => {
     const { svc, requests } = service((r) => {
       if (r.method === 'POST') return { id: 'FWD1', webLink: 'https://outlook.example.com/fwd' };
-      if (r.method === 'GET') return { id: 'FWD1', body: { contentType: 'text', content: 'Line one\nLine two' } };
+      if (r.method === 'GET') return { id: 'FWD1', body: { contentType: 'Text', content: 'Line one\n  indented & <x>' } };
       return { id: 'FWD1' };
     });
     await svc.createForwardDraft({ messageId: 'MSG1', to: ['jdoe@example.com'], body: 'FYI' });
     const patch = requests.find((r) => r.method === 'PATCH')!.body.body;
-    expect(patch.content).toContain('Line one<br>Line two');
+    expect(patch.contentType).toBe('HTML');
+    expect(patch.content).toContain('<div style="white-space:pre-wrap">Line one<br>  indented &amp; &lt;x&gt;</div>');
+    expect(patch.content.indexOf('FYI')).toBeLessThan(patch.content.indexOf('Line one'));
   });
 
   it('creates the forward with its recipients, then writes the note above the forwarded message', async () => {
