@@ -115,6 +115,25 @@ describe('getRecentItems', () => {
     expect((await service.getRecentItems('site', 'D', 2)).map((i) => i.id)).toEqual(['b', 'c']);
   });
 
+  it('stops reading once the limit is met, keeping hit order when reads finish out of order', async () => {
+    const hits = Array.from({ length: 10 }, (_, n) => hit(`i${n}`, 'D', recent(1 + n / 100)));
+    const responses: Record<string, unknown> = {
+      '/drives/D': { id: 'D', webUrl: 'https://contoso.sharepoint.com/sites/s/Shared Documents' },
+      '/search/query': { value: [{ hitsContainers: [{ hits }] }] },
+    };
+    hits.forEach((h, n) => {
+      responses[`/drives/D/items/i${n}`] = async () => {
+        await new Promise((r) => setTimeout(r, (n % 4) * 3 + (n === 0 ? 10 : 0)));
+        if (n === 1) throw Object.assign(new Error('gone'), { statusCode: 404 });
+        return item(`i${n}`, recent(1 + n / 100));
+      };
+    });
+    const { service, calls } = listService(responses);
+    const items = await service.getRecentItems('site', 'D', 3);
+    expect(items.map((i) => i.id)).toEqual(['i0', 'i2', 'i3']);
+    expect(calls.filter((c) => c.path.startsWith('/drives/D/items/')).length).toBeLessThan(10);
+  });
+
   it('refuses a drive with no web address instead of searching for nothing', async () => {
     const { service, calls } = listService({ '/drives/D': { id: 'D' } });
     await expect(service.getRecentItems('site', 'D')).rejects.toThrow(/no usable web address/);
