@@ -210,7 +210,7 @@ export function registerReadCommands(program: Command, ctx: ServiceContext): voi
   // spo-get-recent-items
   program
     .command('get-recent-items')
-    .description('Get recently modified items in a document library')
+    .description('Get recently modified items in a document library, sub-folders included')
     .requiredOption('--site-id <siteId>', 'Site ID from configuration, or (sign-in mode) a full site URL')
     .requiredOption('--drive-id <driveId>', 'Drive ID')
     .option('--limit <limit>', 'Maximum results (default: 20)', parseInt)

@@ -202,20 +202,71 @@ export class ListService {
     const daysBack = days || 30;
 
     try {
+      // Microsoft Search with application permissions needs a tenant region, which this server
+      // does not know, so the search below works in sign-in mode only.
+      if (this.spo.getAuthMode() !== 'device-code') {
+        throw new Error(
+          'Recent items needs sign-in (device-code) mode: it uses Microsoft Search as the signed-in user. ' +
+          'This server runs app-only because SHAREPOINT_CLIENT_SECRET is set.'
+        );
+      }
       const client = await this.spo.getAuthenticatedGraphClient();
       const dateThreshold = new Date();
       dateThreshold.setDate(dateThreshold.getDate() - daysBack);
       const dateFilter = dateThreshold.toISOString();
 
-      const response = await client
-        .api(`/drives/${driveId}/root/children`)
-        .select('id,name,webUrl,size,createdDateTime,lastModifiedDateTime,createdBy,lastModifiedBy,file,folder,parentReference')
-        .filter(`lastModifiedDateTime gt ${dateFilter}`)
-        .orderby('lastModifiedDateTime desc')
-        .top(maxResults)
-        .get();
+      // A folder listing (/root/children) accepts neither $filter on lastModifiedDateTime nor
+      // $orderby, so Graph answered 400 "Invalid request", and it would only ever have seen the
+      // top folder. Microsoft Search covers every sub-folder: scope it to the library's URL, ask
+      // for items changed since the cut-off day, newest first, then keep only hits from this
+      // drive and after the exact cut-off time.
+      const drive = await client.api(`/drives/${driveId}`).select('id,webUrl').get();
+      const sinceDay = dateFilter.slice(0, 10);
+      const response = await client.api('/search/query').post({
+        requests: [{
+          entityTypes: ['driveItem'],
+          query: { queryString: `path:"${drive.webUrl}" LastModifiedTime>=${sinceDay}` },
+          sortProperties: [{ name: 'lastModifiedDateTime', isDescending: true }],
+          from: 0,
+          size: Math.min(maxResults * 2, 200),
+        }],
+      });
 
-      const items: ItemInfo[] = response.value || [];
+      const hits: any[] = response?.value?.[0]?.hitsContainers?.[0]?.hits ?? [];
+      const sameDrive = (id?: string) => (id ?? '').toLowerCase() === String(drive.id ?? driveId).toLowerCase();
+      const kept = hits
+        .map((hit) => hit.resource ?? {})
+        .filter((r) => sameDrive(r.parentReference?.driveId) && (r.lastModifiedDateTime ?? '') > dateFilter)
+        .sort((a, b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime))
+        .slice(0, maxResults);
+
+      // Search hits are not full driveItems: folders arrive without the folder facet (so they
+      // look like empty files) and some OneDrive hits carry a list-form webUrl
+      // (.../Forms/DispForm.aspx?ID=...). Re-read each kept hit from its drive, four at a time.
+      // A 403 or 404 drops only that item; any other failure stops new reads and is raised once
+      // the reads already started have settled.
+      const fetched: (ItemInfo | undefined)[] = new Array(kept.length);
+      let next = 0;
+      let failure: unknown;
+      const worker = async () => {
+        while (failure === undefined && next < kept.length) {
+          const index = next++;
+          try {
+            fetched[index] = await client
+              .api(`/drives/${driveId}/items/${kept[index].id}`)
+              .select('id,name,webUrl,size,createdDateTime,lastModifiedDateTime,createdBy,lastModifiedBy,file,folder,parentReference')
+              .get();
+          } catch (error: any) {
+            if (error?.statusCode !== 403 && error?.statusCode !== 404 && failure === undefined) failure = error;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, kept.length) }, worker));
+      if (failure !== undefined) throw failure;
+
+      const items: ItemInfo[] = fetched
+        .filter((item): item is ItemInfo => item !== undefined)
+        .sort((a, b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime));
 
       auditLogger.log({
         operation: 'get-recent-items',
