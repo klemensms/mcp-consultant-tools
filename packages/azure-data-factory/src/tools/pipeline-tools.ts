@@ -143,7 +143,7 @@ export function registerPipelineTools(server: any, ctx: ServiceContext): void {
     {
       pipelineName: z.string().describe('Name of the pipeline to run'),
       parameters: z
-        .record(z.any())
+        .record(z.string(), z.any())
         .optional()
         .describe(descWithExamples('Pipeline parameters as key-value pairs', PIPELINE_PARAM_EXAMPLES)),
       factoryId: z.string().optional().describe(descWithExamples('Factory ID', FACTORY_ID_EXAMPLES)),

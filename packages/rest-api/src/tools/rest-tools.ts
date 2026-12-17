@@ -36,7 +36,7 @@ export function registerRestTools(server: any, ctx: ServiceContext): void {
         .optional()
         .describe("Request body for POST/PUT/PATCH requests (object or string)"),
       headers: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe(
           "Additional headers for this request. Do not use for auth - configure auth via environment variables."
@@ -147,7 +147,7 @@ export function registerRestTools(server: any, ctx: ServiceContext): void {
           method: z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]),
           endpoint: z.string(),
           body: z.any().optional(),
-          headers: z.record(z.string()).optional(),
+          headers: z.record(z.string(), z.string()).optional(),
           host: z.string().optional(),
         })
       ).describe("Array of request configurations to execute sequentially"),

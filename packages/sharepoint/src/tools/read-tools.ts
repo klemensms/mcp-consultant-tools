@@ -206,7 +206,7 @@ export function registerReadTools(server: any, ctx: ServiceContext): void {
 
   server.tool(
     "spo-get-recent-items",
-    "Get recently modified items in a document library",
+    "Get recently modified items in a document library, sub-folders included (uses Microsoft Search, so a change can take a few minutes to appear)",
     {
       siteId: z.string().describe("Site ID from configuration, or (sign-in mode) a full site URL"),
       driveId: z.string().describe("Drive ID"),

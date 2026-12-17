@@ -21,6 +21,9 @@ export interface AzureDevOpsConfig {
 
   // Pull Request Operations
   enablePullRequestWrite?: boolean;
+
+  // Test Run Operations (create-test-run, add-test-results, complete-test-run)
+  enableTestRunWrite?: boolean;
 }
 
 // Interface for API responses with value collections

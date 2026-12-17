@@ -25,6 +25,7 @@ export class AzureDevOpsClient {
       enableWikiWrite: config.enableWikiWrite ?? false,
       enableWikiDelete: config.enableWikiDelete ?? false,
       enablePullRequestWrite: config.enablePullRequestWrite ?? false,
+      enableTestRunWrite: config.enableTestRunWrite ?? false,
     };
 
     this._baseUrl = `https://dev.azure.com/${this._config.organization}`;

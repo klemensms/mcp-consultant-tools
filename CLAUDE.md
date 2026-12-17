@@ -18,6 +18,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Never raise a GitHub issue against this repo.** We build, maintain, fix and deploy every MCP consultant tool on this machine, so a defect or feature idea is reported in chat and fixed here, in the same session. An issue would only be a note to ourselves in a slower place.
 
+## Keep-in-step messages from other sessions
+
+Keep-in-step messages from other sessions need no reply: this is the maintainer's own repo. Reply only to correct a claim that turns out untrue, or to pass back something the other side should implement or be challenged on, to the sender or the master monitor if in doubt.
+
 ## Pending decisions: one file, `docs/outstanding-decisions.md`
 
 **Every decision waiting on the maintainer goes in `docs/outstanding-decisions.md` and nowhere else**, so he has one place to review and answer them in a single pass. This covers review proposals, design choices, live-test permissions and send decisions (with the whole message text in a fence). Follow the entry format in the file's header: a `D-NNN` number that is never reused, what is decided, why it matters, lettered options, a recommendation, and whether it is a send decision. When he answers, act on it, record the answer in the owning plan or review, and remove the entry in the same commit. Loop registers, handoffs and plan files may point at an entry but never hold an open decision of their own. In chat, point him at the file and list the entry numbers; do not ask the same questions one by one in the tab.

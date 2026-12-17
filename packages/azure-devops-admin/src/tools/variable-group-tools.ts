@@ -64,7 +64,7 @@ export function registerVariableGroupTools(server: any, ctx: ServiceContext): { 
         project: z.string().describe("The project name"),
         name: z.string().describe("Variable group name"),
         description: z.string().optional().describe("Variable group description"),
-        variables: z.record(z.object({
+        variables: z.record(z.string(), z.object({
           value: z.string(),
           isSecret: z.boolean().optional()
         })).optional().describe("Initial variables to set"),

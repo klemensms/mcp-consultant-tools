@@ -27,7 +27,8 @@ export function registerTestTools(server: any, ctx: ServiceContext): void {
   server.tool(
     "create-test-run",
     "Create an automated test run in Azure DevOps. Sets isAutomated=true automatically (no Test Plan license needed). " +
-    "Optionally links test case work items to the run via hyperlinks (ADO has no native artifact link for test runs).",
+    "Optionally links test case work items to the run via hyperlinks (ADO has no native artifact link for test runs)." +
+    " Requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true; linking test cases also requires AZUREDEVOPS_ENABLE_WORK_ITEM_WRITE=true.",
     {
       project: z.string().describe("Project name"),
       name: z.string().describe(
@@ -60,7 +61,7 @@ export function registerTestTools(server: any, ctx: ServiceContext): void {
 
   server.tool(
     "add-test-results",
-    "Add test results to an existing test run. Each result represents one test step or test case with pass/fail outcome.",
+    "Add test results to an existing test run. Each result represents one test step or test case with pass/fail outcome. (requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true)",
     {
       project: z.string().describe("Project name"),
       runId: zCoerceNumber().describe("Test run ID (from create-test-run)"),
@@ -98,7 +99,7 @@ export function registerTestTools(server: any, ctx: ServiceContext): void {
 
   server.tool(
     "complete-test-run",
-    "Mark a test run as completed. Returns summary with pass/fail counts.",
+    "Mark a test run as completed. Returns summary with pass/fail counts. (requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true)",
     {
       project: z.string().describe("Project name"),
       runId: zCoerceNumber().describe("Test run ID"),

@@ -41,6 +41,7 @@ Credentials are resolved at runtime via biometric authentication - no secrets st
         "AZUREDEVOPS_ENABLE_WIKI_WRITE": "false",
         "AZUREDEVOPS_ENABLE_WIKI_DELETE": "false",
         "AZUREDEVOPS_ENABLE_PR_WRITE": "false",
+        "AZUREDEVOPS_ENABLE_TEST_RUN_WRITE": "false",
         "AZUREDEVOPS_COMMENT_FORMAT": "markdown",
         "AZUREDEVOPS_SYNC_FOLDER": "docs/user-stories",
         "AZUREDEVOPS_SYNC_AUTO_COMMIT": "false"
@@ -78,6 +79,7 @@ Authentication: use `AZUREDEVOPS_PAT` (simple) or `AZUREDEVOPS_TENANT_ID` + `AZU
         "AZUREDEVOPS_ENABLE_WIKI_WRITE": "false",
         "AZUREDEVOPS_ENABLE_WIKI_DELETE": "false",
         "AZUREDEVOPS_ENABLE_PR_WRITE": "false",
+        "AZUREDEVOPS_ENABLE_TEST_RUN_WRITE": "false",
         "AZUREDEVOPS_COMMENT_FORMAT": "markdown",
         "AZUREDEVOPS_SYNC_FOLDER": "docs/user-stories",
         "AZUREDEVOPS_SYNC_AUTO_COMMIT": "false"
@@ -138,7 +140,7 @@ Steps:
 ## Notable Behavior
 
 - **Authentication modes:** Two options are supported. PAT: set `AZUREDEVOPS_PAT`. Entra ID: set `AZUREDEVOPS_TENANT_ID`, `AZUREDEVOPS_CLIENT_ID`, and `AZUREDEVOPS_CLIENT_SECRET` together. Entra ID takes priority if both are configured. Setting only 1 or 2 of the 3 Entra ID variables throws a clear configuration error.
-- **Write flag scope:** Each domain has its own flag (`AZUREDEVOPS_ENABLE_WORK_ITEM_WRITE`, `AZUREDEVOPS_ENABLE_WIKI_WRITE`, `AZUREDEVOPS_ENABLE_PR_WRITE`). Enable only what you need.
+- **Write flag scope:** Each domain has its own flag (`AZUREDEVOPS_ENABLE_WORK_ITEM_WRITE`, `AZUREDEVOPS_ENABLE_WIKI_WRITE`, `AZUREDEVOPS_ENABLE_PR_WRITE`, `AZUREDEVOPS_ENABLE_TEST_RUN_WRITE`). Enable only what you need.
 - **Comment format:** `AZUREDEVOPS_COMMENT_FORMAT=html` auto-converts markdown to HTML for legacy organizations that do not support the markdown preview.
 - **Local file sync:** The sync tools (`sync-work-item-to-file`, `sync-work-item-from-file`, etc.) write to `AZUREDEVOPS_SYNC_FOLDER` (default: `docs/user-stories`). This achieves 10-50x token reduction compared to API calls for editing workflows. Pulling is **read-only** against ADO - it never modifies the work item; HTML fields are converted to Markdown in the local file only (HTML tables become Markdown pipe tables; complex ones are flagged for you to verify against ADO).
 - **Checklist extension:** Checklist tools require the `mohitbagra/workitem-checklist` Azure DevOps extension to be installed in the organization.

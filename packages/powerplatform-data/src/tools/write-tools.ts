@@ -43,7 +43,7 @@ export function registerWriteTools(server: any, ctx: ServiceContext): void {
           ENTITY_NAME_EXAMPLES
         )),
       data: z
-        .record(z.any())
+        .record(z.string(), z.any())
         .describe(descWithExamples(
           "Record data as JSON object. Field names must match logical names. " +
           "For lookup fields, use '@odata.bind' syntax: {'fieldSchemaName@odata.bind': '/entitysetname(guid)'}. " +
@@ -129,7 +129,7 @@ export function registerWriteTools(server: any, ctx: ServiceContext): void {
         .string()
         .describe("The GUID of the record to update"),
       data: z
-        .record(z.any())
+        .record(z.string(), z.any())
         .describe(descWithExamples(
           "Partial record data to update (only fields being changed). " +
           "Field names must match logical names. " +
@@ -296,7 +296,7 @@ export function registerWriteTools(server: any, ctx: ServiceContext): void {
           "For bound actions, do NOT include the 'Microsoft.Dynamics.CRM.' prefix - it will be added automatically."
         ),
       parameters: z
-        .record(z.any())
+        .record(z.string(), z.any())
         .optional()
         .describe(
           "Input parameters for the action as JSON object. Parameter names and types must match the action definition. " +

@@ -19,7 +19,7 @@ server.tool(
     templateFlowId: z.string().describe("GUID of the template flow to copy from"),
     description: z.string().optional().describe("Description for the new flow"),
     state: z.enum(['draft', 'activated']).optional().describe("Initial state (default: draft)"),
-    connectionReferenceMappings: z.record(z.string()).optional().describe(
+    connectionReferenceMappings: z.record(z.string(), z.string()).optional().describe(
       "Map of connection reference names to new connection IDs. Format: {'connectionRefName': 'newConnectionId'}"
     )
   },
@@ -93,7 +93,7 @@ server.tool(
     newName: z.string().describe("Display name for the cloned flow"),
     description: z.string().optional().describe("Description for the cloned flow (defaults to original description)"),
     updateConnectionReferences: z.boolean().optional().describe("If true, update connection references using mappings (default: false)"),
-    connectionReferenceMappings: z.record(z.string()).optional().describe(
+    connectionReferenceMappings: z.record(z.string(), z.string()).optional().describe(
       "Map of connection reference names to new connection IDs (only used if updateConnectionReferences=true)"
     )
   },

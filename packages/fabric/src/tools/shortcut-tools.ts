@@ -33,7 +33,7 @@ export function registerShortcutTools(server: any, ctx: ServiceContext): void {
       itemId: z.string().describe('Item ID (GUID) the shortcut is created under'),
       path: z.string().describe('Path within the item where the shortcut is created (e.g. "Tables" or "Files/folder")'),
       name: z.string().describe('Name of the shortcut'),
-      target: z.record(z.any()).describe(
+      target: z.record(z.string(), z.any()).describe(
         descWithExamples(
           'Connector-specific target object (e.g. adlsGen2, amazonS3, oneLake, dataverse)',
           SHORTCUT_TARGET_EXAMPLES,

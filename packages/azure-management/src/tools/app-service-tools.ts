@@ -192,10 +192,10 @@ export function registerAppServiceTools(server: any, ctx: ServiceContext): void 
         descWithExamples('App Service name', APP_SERVICE_NAME_EXAMPLES)
       ),
       resourceGroup: z.string().optional().describe('Resource group (uses default if not specified)'),
-      appSettings: z.record(z.string()).optional().describe(
+      appSettings: z.record(z.string(), z.string()).optional().describe(
         descWithExamples('Key-value pairs of app settings to add or update', APP_SETTING_EXAMPLES)
       ),
-      connectionStrings: z.record(
+      connectionStrings: z.record(z.string(),
         z.object({
           value: z.string(),
           type: z.string().describe('Connection string type: SQLServer, Custom, SQLAzure, PostgreSQL, MySQL'),

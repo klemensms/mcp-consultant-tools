@@ -158,6 +158,7 @@
         "AZUREDEVOPS_ENABLE_WIKI_WRITE": "false",            // optional (default false) - enable wiki page create/update
         "AZUREDEVOPS_ENABLE_WIKI_DELETE": "false",           // optional (default false) - enable wiki page delete
         "AZUREDEVOPS_ENABLE_PR_WRITE": "false",              // optional (default false) - enable PR reviews/comments/merges
+        "AZUREDEVOPS_ENABLE_TEST_RUN_WRITE": "false",        // optional (default false) - enable test run create/results/complete
         "AZUREDEVOPS_COMMENT_FORMAT": "markdown",            // optional (default markdown) - html auto-converts markdown for legacy orgs
         "AZUREDEVOPS_SYNC_FOLDER": "docs/user-stories",      // optional (default docs/user-stories) - local file sync target folder
         "AZUREDEVOPS_SYNC_AUTO_COMMIT": "false"              // optional (default false) - auto-commit synced work item files

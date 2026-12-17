@@ -97,7 +97,7 @@ export function registerFigmaTools(server: any, ctx: ServiceContext): void {
     withContextSafeParam({
       fileKey: z.string().describe(descWithExamples("Figma file key (alphanumeric string from URL)", FILE_KEY_EXAMPLES)),
       nodeId: z.string().optional().describe(descWithExamples("Optional specific node/section ID to fetch. If omitted, fetches entire file.", NODE_ID_EXAMPLES)),
-      stickyColorOverrides: z.record(z.enum([
+      stickyColorOverrides: z.record(z.string(), z.enum([
         "blocker", "tbd", "investigation", "done", "info", "note", "unknown",
         "si-investigation" // deprecated alias for "investigation", accepted for backward compatibility
       ])).optional().describe(descWithExamples("Optional color to category overrides. Map hex colors to categories. ('si-investigation' is a deprecated alias for 'investigation' - output always uses 'investigation'.)", STICKY_CATEGORY_EXAMPLES)),
