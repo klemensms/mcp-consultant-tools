@@ -86,9 +86,9 @@ export function registerServiceConnectionTools(server: any, ctx: ServiceContext)
         description: z.string().optional().describe("Connection description"),
         authorization: z.object({
           scheme: z.string().describe("Auth scheme (e.g., 'ServicePrincipal', 'PersonalAccessToken')"),
-          parameters: z.record(z.string()).optional().describe("Auth parameters (credentials)")
+          parameters: z.record(z.string(), z.string()).optional().describe("Auth parameters (credentials)")
         }).optional().describe("Authorization configuration"),
-        data: z.record(z.string()).optional().describe("Type-specific configuration data"),
+        data: z.record(z.string(), z.string()).optional().describe("Type-specific configuration data"),
       },
       { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       async ({ project, name, type, url, description, authorization, data }: any) => {
@@ -112,7 +112,7 @@ export function registerServiceConnectionTools(server: any, ctx: ServiceContext)
         name: z.string().optional().describe("New connection name"),
         description: z.string().optional().describe("New description"),
         url: z.string().optional().describe("New service URL"),
-        data: z.record(z.string()).optional().describe("Updated data fields"),
+        data: z.record(z.string(), z.string()).optional().describe("Updated data fields"),
       },
       { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       async ({ project, connectionId, name, description, url, data }: any) => {

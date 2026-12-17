@@ -299,7 +299,7 @@ export function registerPipelineTools(server: any, ctx: ServiceContext): { reado
         name: z.string().optional().describe("New pipeline name"),
         path: z.string().optional().describe("New folder path"),
         queueStatus: z.enum(["enabled", "disabled", "paused"]).optional().describe("Queue status"),
-        variables: z.record(z.object({
+        variables: z.record(z.string(), z.object({
           value: z.string(),
           isSecret: z.boolean().optional(),
           allowOverride: z.boolean().optional()
@@ -352,8 +352,8 @@ export function registerPipelineTools(server: any, ctx: ServiceContext): { reado
         definitionId: zCoerceNumber().describe("The pipeline definition ID"),
         sourceBranch: z.string().optional().describe("Source branch ref (e.g., 'refs/heads/main', 'refs/heads/feature/foo', 'refs/tags/v1.0.0'). Defaults to the pipeline's default branch if omitted."),
         sourceVersion: z.string().optional().describe("Commit SHA to build. If omitted, builds the tip of sourceBranch."),
-        variables: z.record(z.string()).optional().describe("Runtime variables to pass"),
-        parameters: z.record(z.any()).optional().describe("Template parameters for YAML pipelines"),
+        variables: z.record(z.string(), z.string()).optional().describe("Runtime variables to pass"),
+        parameters: z.record(z.string(), z.any()).optional().describe("Template parameters for YAML pipelines"),
       },
       { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       async ({ project, definitionId, sourceBranch, sourceVersion, variables, parameters }: any) => {

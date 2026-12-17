@@ -296,7 +296,7 @@ export function registerWorkItemTools(server: any, ctx: ServiceContext): void {
     {
       project: z.string().describe("The project name"),
       workItemType: z.string().describe("The work item type: 'Bug', 'Task', 'User Story', 'Feature', 'Epic', or custom types"),
-      fields: z.record(z.any()).describe(
+      fields: z.record(z.string(), z.any()).describe(
         descWithExamples(
           "Object with field values. Required: System.Title. Common fields: System.Description, System.State, System.AssignedTo, Microsoft.VSTS.Common.AcceptanceCriteria, Microsoft.VSTS.TCM.ReproSteps (bugs).",
           WORK_ITEM_FIELD_EXAMPLES
@@ -306,7 +306,7 @@ export function registerWorkItemTools(server: any, ctx: ServiceContext): void {
       relations: z.array(z.object({
         rel: z.string().describe("Relation type (e.g., 'System.LinkTypes.Hierarchy-Reverse' for parent)"),
         url: z.string().describe("URL to related work item (e.g., 'https://dev.azure.com/org/project/_apis/wit/workItems/123')"),
-        attributes: z.record(z.any()).optional().describe("Optional relation attributes")
+        attributes: z.record(z.string(), z.any()).optional().describe("Optional relation attributes")
       })).optional().describe("Optional array of work item relationships. Use parentId for simple parent-child relationships.")
     },
     { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
