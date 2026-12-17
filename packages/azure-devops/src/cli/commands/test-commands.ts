@@ -12,7 +12,7 @@ export function registerTestCommands(program: Command, ctx: ServiceContext): voi
 
   test
     .command('create-run')
-    .description('Create a test run (automated, no Test Plan needed)')
+    .description('Create a test run (automated, no Test Plan needed) (requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true)')
     .argument('<project>', 'Project name')
     .argument('<name>', 'Run name')
     .option('-c, --comment <text>', 'Run description')
@@ -34,7 +34,7 @@ export function registerTestCommands(program: Command, ctx: ServiceContext): voi
 
   test
     .command('add-results')
-    .description('Add test results to an existing run')
+    .description('Add test results to an existing run (requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true)')
     .argument('<project>', 'Project name')
     .argument('<runId>', 'Test run ID')
     .argument('<results>', 'JSON array of results: [{"title":"...","outcome":"Passed|Failed","comment":"..."}]')
@@ -51,7 +51,7 @@ export function registerTestCommands(program: Command, ctx: ServiceContext): voi
 
   test
     .command('complete-run')
-    .description('Mark a test run as completed')
+    .description('Mark a test run as completed (requires AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true)')
     .argument('<project>', 'Project name')
     .argument('<runId>', 'Test run ID')
     .option('-c, --comment <text>', 'Completion summary')

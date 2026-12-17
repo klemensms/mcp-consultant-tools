@@ -25,7 +25,7 @@ const mockedAxios = vi.mocked(axios);
 
 function makeService(workItem: Partial<WorkItemService> = {}): TestService {
   const client = new AzureDevOpsClient(
-    { organization: 'org', projects: ['MyProject'] } as any,
+    { organization: 'org', projects: ['MyProject'], enableTestRunWrite: true } as any,
     { mode: 'pat', pat: 'fake-pat' },
   );
   return new TestService(client, workItem as WorkItemService);

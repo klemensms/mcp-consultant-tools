@@ -73,6 +73,7 @@ All write operations are disabled by default. Enable per-domain:
 | `AZUREDEVOPS_ENABLE_WIKI_WRITE` | `false` | Create/update/str-replace wiki pages |
 | `AZUREDEVOPS_ENABLE_WIKI_DELETE` | `false` | Delete wiki pages |
 | `AZUREDEVOPS_ENABLE_PR_WRITE` | `false` | Create/update/complete PRs, manage reviewers, vote, reply |
+| `AZUREDEVOPS_ENABLE_TEST_RUN_WRITE` | `false` | `create-test-run`, `add-test-results`, `complete-test-run`. Linking test cases to a run or story also needs `AZUREDEVOPS_ENABLE_WORK_ITEM_WRITE` |
 
 </environment-variables>
 

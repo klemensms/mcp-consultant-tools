@@ -62,6 +62,7 @@ export function createServiceContext(): ServiceContext {
         enableWikiWrite: process.env.AZUREDEVOPS_ENABLE_WIKI_WRITE === "true",
         enableWikiDelete: process.env.AZUREDEVOPS_ENABLE_WIKI_DELETE === "true",
         enablePullRequestWrite: process.env.AZUREDEVOPS_ENABLE_PR_WRITE === "true",
+        enableTestRunWrite: process.env.AZUREDEVOPS_ENABLE_TEST_RUN_WRITE === "true",
         commentFormat: (process.env.AZUREDEVOPS_COMMENT_FORMAT as 'markdown' | 'html') || 'markdown',
       };
 

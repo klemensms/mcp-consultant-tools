@@ -15,6 +15,13 @@ export class TestService {
     private readonly workItem: WorkItemService,
   ) {}
 
+  /** The three tools that create or change a test run are off unless AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true. */
+  private assertTestRunWriteEnabled(): void {
+    if (!this.client.config.enableTestRunWrite) {
+      throw new Error('Test run write operations are disabled. Set AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true to enable.');
+    }
+  }
+
   /**
    * Create a test run. Always sets isAutomated: true (no Test Plan needed).
    * Optionally links test cases to the run via hyperlinks.
@@ -39,6 +46,7 @@ export class TestService {
     linkedTestCases: FanOutInfo;
   }> {
     this.client.validateProject(project);
+    this.assertTestRunWriteEnabled();
 
     const body: any = {
       name,
@@ -105,6 +113,7 @@ export class TestService {
     }>
   ): Promise<{ count: number; results: Array<{ id: number; title: string; outcome: string }> }> {
     this.client.validateProject(project);
+    this.assertTestRunWriteEnabled();
 
     const body = results.map(r => {
       const result: any = {
@@ -145,6 +154,7 @@ export class TestService {
     comment?: string
   ): Promise<{ runId: number; state: string; totalTests: number; passedTests: number; failedTests: number; url: string }> {
     this.client.validateProject(project);
+    this.assertTestRunWriteEnabled();
 
     const body: any = { state: 'Completed' };
     if (comment) body.comment = comment;

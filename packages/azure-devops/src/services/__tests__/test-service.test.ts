@@ -8,9 +8,9 @@ import type { WorkItemService } from '../work-item-service.js';
 vi.mock('axios', () => ({ default: vi.fn() }));
 const mockedAxios = vi.mocked(axios);
 
-function makeService(): TestService {
+function makeService(enableTestRunWrite = true): TestService {
   const client = new AzureDevOpsClient(
-    { organization: 'org', projects: ['MyProject'] } as any,
+    { organization: 'org', projects: ['MyProject'], enableTestRunWrite } as any,
     { mode: 'pat', pat: 'fake-pat' },
   );
   return new TestService(client, {} as unknown as WorkItemService);
@@ -81,5 +81,49 @@ describe('TestService.completeTestRun', () => {
     expect(result.totalTests).toBe(7);
     expect(result.passedTests).toBe(4);
     expect(result.failedTests).toBe(0);
+  });
+});
+
+// The three tools that create or change a test run used to write with every
+// AZUREDEVOPS_ENABLE_*_WRITE switch off. They now need AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true,
+// and refuse before any request is sent.
+describe('TestService test run write switch', () => {
+  beforeEach(() => {
+    mockedAxios.mockReset();
+  });
+
+  const refusal = /AZUREDEVOPS_ENABLE_TEST_RUN_WRITE=true/;
+
+  it('refuses createTestRun when the switch is off, without sending a request', async () => {
+    await expect(makeService(false).createTestRun('MyProject', 'Nightly')).rejects.toThrow(refusal);
+    expect(mockedAxios).not.toHaveBeenCalled();
+  });
+
+  it('refuses addTestResults when the switch is off, without sending a request', async () => {
+    await expect(
+      makeService(false).addTestResults('MyProject', 123456, [{ title: 'Step 1', outcome: 'Passed' }] as any),
+    ).rejects.toThrow(refusal);
+    expect(mockedAxios).not.toHaveBeenCalled();
+  });
+
+  it('refuses completeTestRun when the switch is off, without sending a request', async () => {
+    await expect(makeService(false).completeTestRun('MyProject', 123456)).rejects.toThrow(refusal);
+    expect(mockedAxios).not.toHaveBeenCalled();
+  });
+
+  it('defaults the switch to off when the config leaves it out', async () => {
+    const client = new AzureDevOpsClient(
+      { organization: 'org', projects: ['MyProject'] } as any,
+      { mode: 'pat', pat: 'fake-pat' },
+    );
+    const service = new TestService(client, {} as unknown as WorkItemService);
+    await expect(service.completeTestRun('MyProject', 123456)).rejects.toThrow(refusal);
+    expect(mockedAxios).not.toHaveBeenCalled();
+  });
+
+  it('lets read tools through with the switch off', async () => {
+    mockedAxios.mockResolvedValueOnce({ data: { value: [] } } as any);
+    await makeService(false).getTestRuns('MyProject');
+    expect(mockedAxios).toHaveBeenCalledTimes(1);
   });
 });
