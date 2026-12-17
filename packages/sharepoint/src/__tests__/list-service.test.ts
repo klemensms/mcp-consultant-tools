@@ -102,6 +102,25 @@ describe('getRecentItems', () => {
     expect((await service.getRecentItems('site', 'D')).map((i) => i.id)).toEqual(['a']);
   });
 
+  it('fills the limit from the next hits when some items cannot be read', async () => {
+    const gone = () => { throw Object.assign(new Error('gone'), { statusCode: 404 }); };
+    const { service } = listService({
+      '/drives/D': { id: 'D', webUrl: 'https://contoso.sharepoint.com/sites/s/Shared Documents' },
+      '/search/query': { value: [{ hitsContainers: [{ hits: [hit('a', 'D', recent(1)), hit('b', 'D', recent(2)), hit('c', 'D', recent(3)), hit('d', 'D', recent(4))] }] }] },
+      '/drives/D/items/a': gone,
+      '/drives/D/items/b': item('b', recent(2)),
+      '/drives/D/items/c': item('c', recent(3)),
+      '/drives/D/items/d': item('d', recent(4)),
+    });
+    expect((await service.getRecentItems('site', 'D', 2)).map((i) => i.id)).toEqual(['b', 'c']);
+  });
+
+  it('refuses a drive with no web address instead of searching for nothing', async () => {
+    const { service, calls } = listService({ '/drives/D': { id: 'D' } });
+    await expect(service.getRecentItems('site', 'D')).rejects.toThrow(/no usable web address/);
+    expect(calls.map((c) => c.path)).toEqual(['/drives/D']);
+  });
+
   it('raises any other failure and starts no further reads, at most four at a time', async () => {
     let inFlight = 0;
     let peak = 0;

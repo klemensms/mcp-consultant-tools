@@ -221,6 +221,9 @@ export class ListService {
       // for items changed since the cut-off day, newest first, then keep only hits from this
       // drive and after the exact cut-off time.
       const drive = await client.api(`/drives/${driveId}`).select('id,webUrl').get();
+      if (!drive?.webUrl || String(drive.webUrl).includes('"')) {
+        throw new Error(`Drive ${driveId} has no usable web address, so it cannot be searched.`);
+      }
       const sinceDay = dateFilter.slice(0, 10);
       const response = await client.api('/search/query').post({
         requests: [{
@@ -234,28 +237,32 @@ export class ListService {
 
       const hits: any[] = response?.value?.[0]?.hitsContainers?.[0]?.hits ?? [];
       const sameDrive = (id?: string) => (id ?? '').toLowerCase() === String(drive.id ?? driveId).toLowerCase();
+      const time = (value?: string) => Date.parse(value ?? '') || 0;
+      const cutOff = time(dateFilter);
       const kept = hits
         .map((hit) => hit.resource ?? {})
-        .filter((r) => sameDrive(r.parentReference?.driveId) && (r.lastModifiedDateTime ?? '') > dateFilter)
-        .sort((a, b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime))
-        .slice(0, maxResults);
+        .filter((r) => sameDrive(r.parentReference?.driveId) && time(r.lastModifiedDateTime) > cutOff)
+        .sort((a, b) => time(b.lastModifiedDateTime) - time(a.lastModifiedDateTime));
 
       // Search hits are not full driveItems: folders arrive without the folder facet (so they
       // look like empty files) and some OneDrive hits carry a list-form webUrl
       // (.../Forms/DispForm.aspx?ID=...). Re-read each kept hit from its drive, four at a time.
-      // A 403 or 404 drops only that item; any other failure stops new reads and is raised once
-      // the reads already started have settled.
+      // A 403 or 404 drops only that item, and the next hit takes its place; reading stops once
+      // the limit is met. Any other failure stops new reads and is raised once the reads
+      // already started have settled.
       const fetched: (ItemInfo | undefined)[] = new Array(kept.length);
       let next = 0;
       let failure: unknown;
+      let found = 0;
       const worker = async () => {
-        while (failure === undefined && next < kept.length) {
+        while (failure === undefined && found < maxResults && next < kept.length) {
           const index = next++;
           try {
             fetched[index] = await client
               .api(`/drives/${driveId}/items/${kept[index].id}`)
               .select('id,name,webUrl,size,createdDateTime,lastModifiedDateTime,createdBy,lastModifiedBy,file,folder,parentReference')
               .get();
+            found++;
           } catch (error: any) {
             if (error?.statusCode !== 403 && error?.statusCode !== 404 && failure === undefined) failure = error;
           }
@@ -266,7 +273,8 @@ export class ListService {
 
       const items: ItemInfo[] = fetched
         .filter((item): item is ItemInfo => item !== undefined)
-        .sort((a, b) => b.lastModifiedDateTime.localeCompare(a.lastModifiedDateTime));
+        .slice(0, maxResults)
+        .sort((a, b) => time(b.lastModifiedDateTime) - time(a.lastModifiedDateTime));
 
       auditLogger.log({
         operation: 'get-recent-items',
