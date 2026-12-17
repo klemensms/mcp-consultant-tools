@@ -37,7 +37,7 @@
     "directory": "packages/azure-sql"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@mcp-consultant-tools/core": "33.0.0",

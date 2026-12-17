@@ -55,7 +55,7 @@
     "directory": "packages/meta"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@mcp-consultant-tools/1password": "35.0.0-beta.4",
