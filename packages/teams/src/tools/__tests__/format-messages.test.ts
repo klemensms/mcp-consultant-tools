@@ -7,8 +7,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { formatMessages } from '../format-messages.js';
-import type { MessageInfo } from '../../types.js';
+import { formatMessages, formatChats } from '../format-messages.js';
+import type { MessageInfo, ChatInfo } from '../../types.js';
 
 const BASE: MessageInfo = {
   id: '1616965872395',
@@ -135,5 +135,31 @@ describe('formatMessages reactions', () => {
     );
 
     expect(output).toContain(new Date('2026-08-14T09:35:00Z').toLocaleDateString());
+  });
+});
+
+describe('formatChats members', () => {
+  const CHAT: ChatInfo = { id: '19:abc@thread.v2', chatType: 'group', topic: 'Kick-off' };
+
+  it('shows each member as Name <email> tenant:<id>, so an outside member can be recognised', () => {
+    const output = formatChats([{
+      ...CHAT,
+      memberNames: ['Jane Doe', 'John Smith'],
+      members: [
+        { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: '11111111-2222-3333-4444-555555555555' },
+        { name: 'John Smith', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
+      ],
+    }]);
+
+    expect(output).toContain('Jane Doe <jdoe@example.com> tenant:11111111-2222-3333-4444-555555555555');
+    // No email: the tenant still shows, and nothing pretends to be an address.
+    expect(output).toContain('John Smith tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+    expect(output).not.toContain('<undefined>');
+    expect(output).not.toContain('<null>');
+  });
+
+  it('falls back to names alone when only names are known', () => {
+    const output = formatChats([{ ...CHAT, memberNames: ['Jane Doe'] }]);
+    expect(output).toContain('| Jane Doe |');
   });
 });

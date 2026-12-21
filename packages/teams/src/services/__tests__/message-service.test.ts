@@ -369,6 +369,59 @@ describe('MessageService.listChats', () => {
     expect(chat.memberNames).toEqual(['Tony Stark', 'Peter Parker']);
     expect(chat.topic).toBeUndefined();
   });
+
+  it('returns each member with email and home tenant, so a caller can tell who is outside the organisation', async () => {
+    // Shape from the Graph "aadUserConversationMember" reference: email and
+    // tenantId sit beside displayName on every expanded member. A guest from
+    // another organisation carries that organisation's tenantId; email can be null.
+    const stub = createGraphStub();
+    stub.setGet({
+      value: [{
+        ...CHAT,
+        members: [
+          {
+            '@odata.type': '#microsoft.graph.aadUserConversationMember',
+            id: 'MCMjMjQzMmI1N2ItMGFiZC00M2RiLWFhN2ItMTZlYWRkMTE1ZDM0IyMxOTo',
+            roles: ['owner'],
+            displayName: 'Jane Doe',
+            userId: '4595d2f2-7b31-446c-84fd-9b795e63114b',
+            email: 'jdoe@example.com',
+            tenantId: TENANT_ID,
+          },
+          {
+            '@odata.type': '#microsoft.graph.aadUserConversationMember',
+            id: 'MCMjMjQzMmI1N2ItMGFiZC00M2RiLWFhN2ItMTZlYWRkMTE1ZDM0IyMxOTp',
+            roles: ['guest'],
+            displayName: 'John Smith',
+            userId: 'd74fc2ed-cb0e-4288-a219-b5c71abaf2aa',
+            email: null,
+            tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+          },
+        ],
+      }],
+    });
+    const service = createService(stub);
+
+    const [chat] = await service.listChats({ includeMembers: true });
+
+    expect(chat.members).toEqual([
+      { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: TENANT_ID, userId: '4595d2f2-7b31-446c-84fd-9b795e63114b' },
+      { name: 'John Smith', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', userId: 'd74fc2ed-cb0e-4288-a219-b5c71abaf2aa' },
+    ]);
+    // A null email is absent, not the string "null" and not an empty string.
+    expect('email' in chat.members![1]).toBe(false);
+    expect(chat.memberNames).toEqual(['Jane Doe', 'John Smith']);
+  });
+
+  it('returns no members when they were not asked for', async () => {
+    const stub = createGraphStub();
+    stub.setGet({ value: [CHAT] });
+    const service = createService(stub);
+
+    const [chat] = await service.listChats();
+
+    expect(chat.members).toBeUndefined();
+  });
 });
 
 describe('MessageService.getChatMessages', () => {

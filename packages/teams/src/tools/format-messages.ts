@@ -16,6 +16,7 @@ import { isExternalUser } from "../services/people-service.js";
 import type {
   ChannelDeltaResult,
   ChatInfo,
+  ChatMemberInfo,
   MessageInfo,
   MessageReaction,
   MessageSearchHit,
@@ -180,7 +181,9 @@ export function formatChats(chats: ChatInfo[]): string {
     // behind, which reads as a colleague who has gone quiet when they have not.
     const lastActivityAt = chat.lastMessageDateTime ?? chat.lastUpdatedDateTime;
     const lastActivity = lastActivityAt ? formatTimestamp(lastActivityAt) : "-";
-    const members = chat.memberNames?.length ? chat.memberNames.join(", ") : "-";
+    const members = chat.members?.length
+      ? chat.members.map(describeMember).join(", ")
+      : chat.memberNames?.length ? chat.memberNames.join(", ") : "-";
 
     lines.push(`| ${escapeCell(topic)} | ${chat.chatType} | \`${chat.id}\` | ${lastActivity} | ${escapeCell(members)} |`);
   }
@@ -310,6 +313,17 @@ export function formatDelta(result: ChannelDeltaResult): string {
   }
 
   return lines.join("\n");
+}
+
+/**
+ * "Name <email> tenant:<id>", leaving out what Graph did not send. The tenant is
+ * what tells a colleague from someone in another organisation.
+ */
+function describeMember(member: ChatMemberInfo): string {
+  let text = member.name || "(unnamed)";
+  if (member.email) text += ` <${member.email}>`;
+  if (member.tenantId) text += ` tenant:${member.tenantId}`;
+  return text;
 }
 
 /** One-on-one chats have no topic; name them by their members when known. */

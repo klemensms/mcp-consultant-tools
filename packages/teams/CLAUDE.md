@@ -292,7 +292,7 @@ Excludes thread replies by design. `since`/`until` are applied client-side over 
 { top?: number, includeMembers?: boolean }
 ```
 
-Most recently active first. `includeMembers` expands member display names - useful for naming one-on-one chats, which have no topic. Graph caps expanded members at 25 per chat regardless of `top`.
+Most recently active first. `includeMembers` expands members - useful for naming one-on-one chats, which have no topic. Graph caps expanded members at 25 per chat regardless of `top`. Each member also carries `email` and `tenantId` from the same expansion (Graph's `aadUserConversationMember`), rendered as `Name <email> tenant:<id>` and returned as `members[]` in `--json`; no extra call or scope. A `tenantId` other than the signed-in user's marks someone from another organisation. Verified live 2026-12-21 (read-only, 40 chats, 117 members, every one with both fields); no member from another organisation was in that sample, so a guest's shape (Graph documents `email` as nullable) is mapped from the reference, and a null email is left out rather than rendered.
 
 **`lastMessagePreview` is always expanded, and the "Last activity" column shows it.** Graph orders this list by `lastMessagePreview/createdDateTime` but does **not** return that property unless it is expanded - so the ordering worked while the timestamp driving it was absent from the response, and the renderer fell back to `lastUpdatedDateTime`, which tracks changes to the chat (topic, membership) rather than messages in it. The two disagree badly: a chat whose last message arrived this morning could display a date six weeks old. Both are mapped now (`lastMessageDateTime` and `lastUpdatedDateTime`); show the former.
 

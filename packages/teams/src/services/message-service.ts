@@ -39,6 +39,7 @@ import { buildOutboundMessage } from "../mentions.js";
 import type {
   ChannelDeltaResult,
   ChatInfo,
+  ChatMemberInfo,
   MessageInfo,
   MessageReaction,
   MessageReadOptions,
@@ -237,7 +238,8 @@ export class MessageService {
    * List the chats the signed-in user is part of, most recently active first.
    *
    * Member names come from $expand=members, which Graph caps at 25 members per
-   * chat regardless of $top. Those member ids are the only directory data this
+   * chat regardless of $top. The same expansion carries each member's email and
+   * home tenant id (aadUserConversationMember), so no extra call or scope is needed. Those member ids are the only directory data this
    * registration can see - it cannot search users by name.
    */
   async listChats(options: { top?: number; includeMembers?: boolean } = {}): Promise<ChatInfo[]> {
@@ -267,6 +269,7 @@ export class MessageService {
         memberNames: chat.members
           ? chat.members.map((m: any) => m.displayName).filter(Boolean)
           : undefined,
+        members: chat.members ? chat.members.map(toChatMember) : undefined,
         lastMessageDateTime: chat.lastMessagePreview?.createdDateTime ?? undefined,
         lastUpdatedDateTime: chat.lastUpdatedDateTime ?? undefined,
         webUrl: chat.webUrl ?? undefined,
@@ -819,4 +822,13 @@ export function wrapGraphError(error: unknown, action: string): Error {
   }
 
   return new Error(`Failed to ${action}: ${message}`);
+}
+
+/** Map a Graph aadUserConversationMember, dropping null fields rather than keeping them. */
+function toChatMember(m: any): ChatMemberInfo {
+  const member: ChatMemberInfo = { name: m?.displayName ?? "" };
+  if (m?.email) member.email = m.email;
+  if (m?.tenantId) member.tenantId = m.tenantId;
+  if (m?.userId) member.userId = m.userId;
+  return member;
 }
