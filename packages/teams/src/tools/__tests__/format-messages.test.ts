@@ -175,7 +175,7 @@ describe('formatChats members', () => {
   it('names a personal-account or anonymous member as external with its kind', () => {
     const output = formatChats([{ ...CHAT, members: [
       { name: 'Contoso Visitor', external: true, kind: 'personal account' },
-      { name: 'Guest caller', external: true, kind: 'anonymous guest' },
+      { name: 'Guest caller', external: true, kind: 'anonymous guest', roles: ['guest'] },
     ] }]);
     expect(output).toContain('Contoso Visitor (external, personal account)');
     expect(output).toContain('Guest caller (external, anonymous guest)');

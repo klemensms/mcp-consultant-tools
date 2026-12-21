@@ -326,9 +326,8 @@ function describeMember(member: ChatMemberInfo): string {
   let text = member.name || "(unnamed)";
   if (member.email) text += ` <${member.email}>`;
   if (member.external) {
-    const why = member.roles?.some((r) => r.toLowerCase() === "guest")
-      ? "guest"
-      : member.kind ? member.kind
+    const why = member.kind ? member.kind
+      : member.roles?.some((r) => r.toLowerCase() === "guest") ? "guest"
       : member.tenantId ? `tenant:${member.tenantId}` : "";
     text += why ? ` (external, ${why})` : " (external)";
   } else if (member.external === undefined) {
