@@ -39,6 +39,7 @@ import { buildOutboundMessage } from "../mentions.js";
 import type {
   ChannelDeltaResult,
   ChatInfo,
+  ChatMemberInfo,
   MessageInfo,
   MessageReaction,
   MessageReadOptions,
@@ -237,7 +238,9 @@ export class MessageService {
    * List the chats the signed-in user is part of, most recently active first.
    *
    * Member names come from $expand=members, which Graph caps at 25 members per
-   * chat regardless of $top. Those member ids are the only directory data this
+   * chat regardless of $top. The same expansion carries each member's email,
+   * home tenant id and roles (aadUserConversationMember), so no extra call or
+   * scope is needed. Those member ids are the only directory data this
    * registration can see - it cannot search users by name.
    */
   async listChats(options: { top?: number; includeMembers?: boolean } = {}): Promise<ChatInfo[]> {
@@ -260,17 +263,22 @@ export class MessageService {
 
       const response = await request.get();
 
-      return (response.value ?? []).map((chat: any) => ({
+      const ownTenant = this.teams.getTenantId();
+      return (response.value ?? []).map((chat: any) => {
+        const members: ChatMemberInfo[] | undefined = chat.members
+          ? chat.members.map((m: any) => toChatMember(m, ownTenant))
+          : undefined;
+        return {
         id: chat.id,
         topic: chat.topic ?? undefined,
         chatType: chat.chatType ?? "unknown",
-        memberNames: chat.members
-          ? chat.members.map((m: any) => m.displayName).filter(Boolean)
-          : undefined,
+        memberNames: members ? members.map((m) => m.name).filter(Boolean) : undefined,
+        members,
         lastMessageDateTime: chat.lastMessagePreview?.createdDateTime ?? undefined,
         lastUpdatedDateTime: chat.lastUpdatedDateTime ?? undefined,
         webUrl: chat.webUrl ?? undefined,
-      }));
+        };
+      });
     } catch (error) {
       throw wrapGraphError(error, "list chats");
     }
@@ -819,4 +827,39 @@ export function wrapGraphError(error: unknown, action: string): Error {
   }
 
   return new Error(`Failed to ${action}: ${message}`);
+}
+
+const NON_ENTRA_KINDS: Record<string, string> = {
+  "#microsoft.graph.microsoftAccountUserConversationMember": "personal account",
+  "#microsoft.graph.anonymousGuestConversationMember": "anonymous guest",
+  "#microsoft.graph.skypeForBusinessUserConversationMember": "Skype for Business user",
+  "#microsoft.graph.skypeUserConversationMember": "Skype user",
+};
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Map a Graph aadUserConversationMember, dropping null fields rather than keeping
+ * them. external compares the home tenant with ours only when ours is a tenant id
+ * (TEAMS_TENANT_ID may be a domain), and a guest is external whatever its tenant,
+ * since a B2B guest can carry the host tenant's id.
+ */
+function toChatMember(m: any, ownTenant: string): ChatMemberInfo {
+  const member: ChatMemberInfo = { name: m?.displayName ?? "" };
+  if (m?.email) member.email = m.email;
+  if (m?.tenantId) member.tenantId = m.tenantId;
+  if (m?.userId) member.userId = m.userId;
+  const roles = Array.isArray(m?.roles) ? m.roles.filter((r: any) => typeof r === "string" && r) : [];
+  if (roles.length) member.roles = roles;
+  const guest = roles.some((r: string) => r.toLowerCase() === "guest");
+  const comparable = GUID.test(ownTenant ?? "") && typeof member.tenantId === "string";
+  // Only an Entra user can belong to our organisation: a personal Microsoft account
+  // or an anonymous meeting guest is external whatever else it carries.
+  const type = typeof m?.["@odata.type"] === "string" ? m["@odata.type"] : "";
+  if (type && type !== "#microsoft.graph.aadUserConversationMember") {
+    member.kind = NON_ENTRA_KINDS[type] ?? "not an Entra user";
+    member.external = true;
+  } else if (guest) member.external = true;
+  else if (comparable) member.external = member.tenantId!.toLowerCase() !== ownTenant.toLowerCase();
+  return member;
 }

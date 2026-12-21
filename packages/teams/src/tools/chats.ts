@@ -50,7 +50,7 @@ export const listChatsSchema = {
   includeMembers: z
     .boolean()
     .optional()
-    .describe("Include member display names. Useful for naming one-on-one chats, which have no topic. Graph caps members at 25 per chat."),
+    .describe("Include members: display name and email (Name <email>), with \"(external, tenant:<id>)\", \"(external, guest)\", \"(external, personal account)\" or \"(external, anonymous guest)\" on anyone from another organisation, and \"tenant:<id>\" or \"(external: tenant unknown)\" where it cannot tell. Useful for naming one-on-one chats, which have no topic. Graph caps members at 25 per chat."),
 };
 
 export const getChatMessagesSchema = {

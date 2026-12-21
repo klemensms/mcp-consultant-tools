@@ -234,6 +234,26 @@ export interface MessageReaction {
 export type ReactionType = "like" | "angry" | "sad" | "laugh" | "heart" | "surprised";
 
 /**
+ * One member of a chat, from Graph's aadUserConversationMember.
+ */
+export interface ChatMemberInfo {
+  name: string;
+  email?: string;
+  tenantId?: string;
+  userId?: string;
+  /** Not an Entra user: "personal account" (a Microsoft account) or "anonymous guest". */
+  kind?: string;
+  /** Graph's member roles, when it sent any: "owner", or "guest" for a B2B guest. */
+  roles?: string[];
+  /**
+   * From another organisation: a home tenant other than the configured one, or
+   * the guest role. Absent when neither can be judged (the configured tenant is
+   * not a tenant id, and the member is not a guest).
+   */
+  external?: boolean;
+}
+
+/**
  * A chat (1:1, group, or meeting) the signed-in user is part of
  */
 export interface ChatInfo {
@@ -242,6 +262,12 @@ export interface ChatInfo {
   chatType: string;
   /** Display names of members, when expanded. Graph caps this at 25 per chat. */
   memberNames?: string[];
+  /**
+   * The same members with their identity, when expanded: email (absent when
+   * Graph sends null) and home tenant id. A member whose tenant differs from the
+   * signed-in user's is from another organisation - a guest or external user.
+   */
+  members?: ChatMemberInfo[];
   /**
    * When the last message in the chat was sent. This is the property the list
    * is ordered by, so it is the one worth showing a reader.

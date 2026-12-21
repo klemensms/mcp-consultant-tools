@@ -16,6 +16,7 @@ import { isExternalUser } from "../services/people-service.js";
 import type {
   ChannelDeltaResult,
   ChatInfo,
+  ChatMemberInfo,
   MessageInfo,
   MessageReaction,
   MessageSearchHit,
@@ -180,7 +181,9 @@ export function formatChats(chats: ChatInfo[]): string {
     // behind, which reads as a colleague who has gone quiet when they have not.
     const lastActivityAt = chat.lastMessageDateTime ?? chat.lastUpdatedDateTime;
     const lastActivity = lastActivityAt ? formatTimestamp(lastActivityAt) : "-";
-    const members = chat.memberNames?.length ? chat.memberNames.join(", ") : "-";
+    const members = chat.members?.length
+      ? chat.members.map(describeMember).join(", ")
+      : chat.memberNames?.length ? chat.memberNames.join(", ") : "-";
 
     lines.push(`| ${escapeCell(topic)} | ${chat.chatType} | \`${chat.id}\` | ${lastActivity} | ${escapeCell(members)} |`);
   }
@@ -310,6 +313,28 @@ export function formatDelta(result: ChannelDeltaResult): string {
   }
 
   return lines.join("\n");
+}
+
+/**
+ * "Name <email>", leaving out what Graph did not send, then for someone from
+ * another organisation "(external, tenant:<id>)" or "(external, guest)". Our own
+ * tenant is not repeated on every colleague: --json carries every tenantId. When
+ * external could not be judged (TEAMS_TENANT_ID is a domain), the tenant shows as
+ * "tenant:<id>", so an outsider never reads as a colleague.
+ */
+function describeMember(member: ChatMemberInfo): string {
+  let text = member.name || "(unnamed)";
+  if (member.email) text += ` <${member.email}>`;
+  if (member.external) {
+    const why = member.kind ? member.kind
+      : member.roles?.some((r) => r.toLowerCase() === "guest") ? "guest"
+      : member.tenantId ? `tenant:${member.tenantId}` : "";
+    text += why ? ` (external, ${why})` : " (external)";
+  } else if (member.external === undefined) {
+    // Could not judge: show the tenant, or say it is unknown, never nothing.
+    text += member.tenantId ? ` tenant:${member.tenantId}` : " (external: tenant unknown)";
+  }
+  return text;
 }
 
 /** One-on-one chats have no topic; name them by their members when known. */

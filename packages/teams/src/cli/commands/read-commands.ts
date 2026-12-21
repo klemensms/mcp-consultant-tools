@@ -153,7 +153,7 @@ export function registerReadCommands(program: Command, ctx: ServiceContext): voi
     .command('list-chats')
     .description('List the Teams chats the signed-in user is part of')
     .option('-n, --top <count>', 'Number of chats to return (default 20, max 50)')
-    .option('-m, --members', 'Include member display names (max 25 per chat)')
+    .option('-m, --members', 'Include members with email, tenant id and an external mark (in --json; max 25 per chat)')
     .action(async (opts: any) => {
       try {
         const chats = await ctx.messages.listChats({
