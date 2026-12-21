@@ -328,10 +328,12 @@ function describeMember(member: ChatMemberInfo): string {
   if (member.external) {
     const why = member.roles?.some((r) => r.toLowerCase() === "guest")
       ? "guest"
+      : member.kind ? member.kind
       : member.tenantId ? `tenant:${member.tenantId}` : "";
     text += why ? ` (external, ${why})` : " (external)";
-  } else if (member.external === undefined && member.tenantId) {
-    text += ` (tenant:${member.tenantId})`;
+  } else if (member.external === undefined) {
+    // Could not judge: show the tenant, or say it is unknown, never nothing.
+    text += member.tenantId ? ` (tenant:${member.tenantId})` : " (external: tenant unknown)";
   }
   return text;
 }

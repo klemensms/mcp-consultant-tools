@@ -167,6 +167,20 @@ describe('formatChats members', () => {
     expect(output).toContain('Contoso Guest <guest@contoso.com> (tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)');
   });
 
+  it('says the tenant is unknown when neither external nor a tenant could be read', () => {
+    const output = formatChats([{ ...CHAT, members: [{ name: 'Jane Doe', email: 'jdoe@example.com' }] }]);
+    expect(output).toContain('Jane Doe <jdoe@example.com> (external: tenant unknown)');
+  });
+
+  it('names a personal-account or anonymous member as external with its kind', () => {
+    const output = formatChats([{ ...CHAT, members: [
+      { name: 'Contoso Visitor', external: true, kind: 'personal account' },
+      { name: 'Guest caller', external: true, kind: 'anonymous guest' },
+    ] }]);
+    expect(output).toContain('Contoso Visitor (external, personal account)');
+    expect(output).toContain('Guest caller (external, anonymous guest)');
+  });
+
   it('names a member Graph sent without a display name as (unnamed)', () => {
     const output = formatChats([{ ...CHAT, members: [{ name: '', email: 'nobody@example.com' }] }]);
     expect(output).toContain('(unnamed) <nobody@example.com>');

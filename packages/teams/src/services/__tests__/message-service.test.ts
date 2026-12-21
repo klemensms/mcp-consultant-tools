@@ -415,6 +415,26 @@ describe('MessageService.listChats', () => {
     expect(chat.memberNames).toEqual(['Jane Doe', 'Contoso Guest']);
   });
 
+  it('marks a personal-account or anonymous member as external, whatever its tenant', async () => {
+    const stub = createGraphStub();
+    stub.setGet({
+      value: [{
+        ...CHAT,
+        members: [
+          { '@odata.type': '#microsoft.graph.microsoftAccountUserConversationMember', displayName: 'Contoso Visitor', userId: 'member-1' },
+          { '@odata.type': '#microsoft.graph.anonymousGuestConversationMember', displayName: 'Guest caller' },
+          { '@odata.type': '#microsoft.graph.aadUserConversationMember', displayName: 'Jane Doe', email: 'jdoe@example.com' },
+        ],
+      }],
+    });
+    const service = createService(stub);
+
+    const [chat] = await service.listChats({ includeMembers: true });
+
+    expect(chat.members!.map((m) => m.external)).toEqual([true, true, undefined]);
+    expect(chat.members!.map((m) => m.kind)).toEqual(['personal account', 'anonymous guest', undefined]);
+  });
+
   it('marks a guest in our own tenant as external, and compares tenants without regard to case', async () => {
     // A B2B guest is an object in the host directory, so its tenantId may be ours;
     // the guest role is then the only sign it is from another organisation.

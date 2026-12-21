@@ -829,6 +829,13 @@ export function wrapGraphError(error: unknown, action: string): Error {
   return new Error(`Failed to ${action}: ${message}`);
 }
 
+const NON_ENTRA_KINDS: Record<string, string> = {
+  "#microsoft.graph.microsoftAccountUserConversationMember": "personal account",
+  "#microsoft.graph.anonymousGuestConversationMember": "anonymous guest",
+  "#microsoft.graph.skypeForBusinessUserConversationMember": "Skype for Business user",
+  "#microsoft.graph.skypeUserConversationMember": "Skype user",
+};
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -846,7 +853,13 @@ function toChatMember(m: any, ownTenant: string): ChatMemberInfo {
   if (roles.length) member.roles = roles;
   const guest = roles.some((r: string) => r.toLowerCase() === "guest");
   const comparable = GUID.test(ownTenant ?? "") && typeof member.tenantId === "string";
-  if (guest) member.external = true;
+  // Only an Entra user can belong to our organisation: a personal Microsoft account
+  // or an anonymous meeting guest is external whatever else it carries.
+  const type = typeof m?.["@odata.type"] === "string" ? m["@odata.type"] : "";
+  if (type && type !== "#microsoft.graph.aadUserConversationMember") {
+    member.kind = NON_ENTRA_KINDS[type] ?? "not an Entra user";
+    member.external = true;
+  } else if (guest) member.external = true;
   else if (comparable) member.external = member.tenantId!.toLowerCase() !== ownTenant.toLowerCase();
   return member;
 }

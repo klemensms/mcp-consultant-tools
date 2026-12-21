@@ -241,6 +241,8 @@ export interface ChatMemberInfo {
   email?: string;
   tenantId?: string;
   userId?: string;
+  /** Not an Entra user: "personal account" (a Microsoft account) or "anonymous guest". */
+  kind?: string;
   /** Graph's member roles, when it sent any: "owner", or "guest" for a B2B guest. */
   roles?: string[];
   /**
