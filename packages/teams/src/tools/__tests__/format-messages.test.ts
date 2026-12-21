@@ -161,6 +161,12 @@ describe('formatChats members', () => {
     expect(output).not.toContain('<undefined>');
   });
 
+  it('shows the tenant when it could not judge external, so an outsider never reads as a colleague', () => {
+    // TEAMS_TENANT_ID may be a domain, so external is unset; the tenant is then the only signal left.
+    const output = formatChats([{ ...CHAT, members: [{ name: 'Contoso Guest', email: 'guest@contoso.com', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' }] }]);
+    expect(output).toContain('Contoso Guest <guest@contoso.com> (tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)');
+  });
+
   it('names a member Graph sent without a display name as (unnamed)', () => {
     const output = formatChats([{ ...CHAT, members: [{ name: '', email: 'nobody@example.com' }] }]);
     expect(output).toContain('(unnamed) <nobody@example.com>');

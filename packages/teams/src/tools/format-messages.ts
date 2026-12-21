@@ -318,7 +318,9 @@ export function formatDelta(result: ChannelDeltaResult): string {
 /**
  * "Name <email>", leaving out what Graph did not send, then for someone from
  * another organisation "(external, tenant:<id>)" or "(external, guest)". Our own
- * tenant is not repeated on every colleague: --json carries every tenantId.
+ * tenant is not repeated on every colleague: --json carries every tenantId. When
+ * external could not be judged (TEAMS_TENANT_ID is a domain), the tenant shows as
+ * "(tenant:<id>)", so an outsider never reads as a colleague.
  */
 function describeMember(member: ChatMemberInfo): string {
   let text = member.name || "(unnamed)";
@@ -328,6 +330,8 @@ function describeMember(member: ChatMemberInfo): string {
       ? "guest"
       : member.tenantId ? `tenant:${member.tenantId}` : "";
     text += why ? ` (external, ${why})` : " (external)";
+  } else if (member.external === undefined && member.tenantId) {
+    text += ` (tenant:${member.tenantId})`;
   }
   return text;
 }
