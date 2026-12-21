@@ -141,21 +141,29 @@ describe('formatMessages reactions', () => {
 describe('formatChats members', () => {
   const CHAT: ChatInfo = { id: '19:abc@thread.v2', chatType: 'group', topic: 'Kick-off' };
 
-  it('shows each member as Name <email> tenant:<id>, so an outside member can be recognised', () => {
+  it('shows each member as Name <email>, and marks an external member with its tenant', () => {
     const output = formatChats([{
       ...CHAT,
-      memberNames: ['Jane Doe', 'John Smith'],
+      memberNames: ['Jane Doe', 'Contoso Guest', 'Contoso Visitor'],
       members: [
-        { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: '11111111-2222-3333-4444-555555555555' },
-        { name: 'John Smith', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
+        { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: '11111111-2222-3333-4444-555555555555', external: false },
+        { name: 'Contoso Guest', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', external: true },
+        { name: 'Contoso Visitor', email: 'visitor@contoso.com', tenantId: '11111111-2222-3333-4444-555555555555', roles: ['guest'], external: true },
       ],
     }]);
 
-    expect(output).toContain('Jane Doe <jdoe@example.com> tenant:11111111-2222-3333-4444-555555555555');
+    // Our own tenant is not repeated on every colleague: 25 GUIDs a chat is noise.
+    expect(output).toContain('Jane Doe <jdoe@example.com>,');
+    expect(output).not.toContain('Jane Doe <jdoe@example.com> (');
     // No email: the tenant still shows, and nothing pretends to be an address.
-    expect(output).toContain('John Smith tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+    expect(output).toContain('Contoso Guest (external, tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)');
+    expect(output).toContain('Contoso Visitor <visitor@contoso.com> (external, guest)');
     expect(output).not.toContain('<undefined>');
-    expect(output).not.toContain('<null>');
+  });
+
+  it('names a member Graph sent without a display name as (unnamed)', () => {
+    const output = formatChats([{ ...CHAT, members: [{ name: '', email: 'nobody@example.com' }] }]);
+    expect(output).toContain('(unnamed) <nobody@example.com>');
   });
 
   it('falls back to names alone when only names are known', () => {
@@ -163,3 +171,17 @@ describe('formatChats members', () => {
     expect(output).toContain('| Jane Doe |');
   });
 });
+
+describe('list-chats tool', () => {
+  it('passes members through to the text the agent reads', async () => {
+    const { registerListChatsTool } = await import('../chats.js');
+    const handlers: Record<string, (args: any) => Promise<any>> = {};
+    const server = { tool: (name: string, ...rest: any[]) => { handlers[name] = rest[rest.length - 1]; } };
+    const listChats = async () => [{ ...CHAT_FOR_TOOL, members: [{ name: 'Contoso Guest', email: 'guest@contoso.com', external: true }] }];
+    registerListChatsTool(server, { messages: { listChats } } as any);
+    const result = await handlers['list-chats']({ includeMembers: true });
+    expect(result.content[0].text).toContain('Contoso Guest <guest@contoso.com> (external)');
+  });
+});
+
+const CHAT_FOR_TOOL: ChatInfo = { id: '19:abc@thread.v2', chatType: 'group', topic: 'Kick-off' };

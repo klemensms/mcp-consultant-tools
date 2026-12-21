@@ -316,13 +316,19 @@ export function formatDelta(result: ChannelDeltaResult): string {
 }
 
 /**
- * "Name <email> tenant:<id>", leaving out what Graph did not send. The tenant is
- * what tells a colleague from someone in another organisation.
+ * "Name <email>", leaving out what Graph did not send, then for someone from
+ * another organisation "(external, tenant:<id>)" or "(external, guest)". Our own
+ * tenant is not repeated on every colleague: --json carries every tenantId.
  */
 function describeMember(member: ChatMemberInfo): string {
   let text = member.name || "(unnamed)";
   if (member.email) text += ` <${member.email}>`;
-  if (member.tenantId) text += ` tenant:${member.tenantId}`;
+  if (member.external) {
+    const why = member.roles?.some((r) => r.toLowerCase() === "guest")
+      ? "guest"
+      : member.tenantId ? `tenant:${member.tenantId}` : "";
+    text += why ? ` (external, ${why})` : " (external)";
+  }
   return text;
 }
 

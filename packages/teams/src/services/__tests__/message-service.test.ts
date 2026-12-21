@@ -370,7 +370,7 @@ describe('MessageService.listChats', () => {
     expect(chat.topic).toBeUndefined();
   });
 
-  it('returns each member with email and home tenant, so a caller can tell who is outside the organisation', async () => {
+  it('returns each member with email, home tenant and roles, and marks who is from another organisation', async () => {
     // Shape from the Graph "aadUserConversationMember" reference: email and
     // tenantId sit beside displayName on every expanded member. A guest from
     // another organisation carries that organisation's tenantId; email can be null.
@@ -381,7 +381,7 @@ describe('MessageService.listChats', () => {
         members: [
           {
             '@odata.type': '#microsoft.graph.aadUserConversationMember',
-            id: 'MCMjMjQzMmI1N2ItMGFiZC00M2RiLWFhN2ItMTZlYWRkMTE1ZDM0IyMxOTo',
+            id: 'member-1',
             roles: ['owner'],
             displayName: 'Jane Doe',
             userId: '4595d2f2-7b31-446c-84fd-9b795e63114b',
@@ -390,9 +390,9 @@ describe('MessageService.listChats', () => {
           },
           {
             '@odata.type': '#microsoft.graph.aadUserConversationMember',
-            id: 'MCMjMjQzMmI1N2ItMGFiZC00M2RiLWFhN2ItMTZlYWRkMTE1ZDM0IyMxOTp',
-            roles: ['guest'],
-            displayName: 'John Smith',
+            id: 'member-2',
+            roles: [],
+            displayName: 'Contoso Guest',
             userId: 'd74fc2ed-cb0e-4288-a219-b5c71abaf2aa',
             email: null,
             tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
@@ -405,12 +405,38 @@ describe('MessageService.listChats', () => {
     const [chat] = await service.listChats({ includeMembers: true });
 
     expect(chat.members).toEqual([
-      { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: TENANT_ID, userId: '4595d2f2-7b31-446c-84fd-9b795e63114b' },
-      { name: 'John Smith', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', userId: 'd74fc2ed-cb0e-4288-a219-b5c71abaf2aa' },
+      { name: 'Jane Doe', email: 'jdoe@example.com', tenantId: TENANT_ID, userId: '4595d2f2-7b31-446c-84fd-9b795e63114b',
+        roles: ['owner'], external: false },
+      { name: 'Contoso Guest', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', userId: 'd74fc2ed-cb0e-4288-a219-b5c71abaf2aa',
+        external: true },
     ]);
     // A null email is absent, not the string "null" and not an empty string.
     expect('email' in chat.members![1]).toBe(false);
-    expect(chat.memberNames).toEqual(['Jane Doe', 'John Smith']);
+    expect(chat.memberNames).toEqual(['Jane Doe', 'Contoso Guest']);
+  });
+
+  it('marks a guest in our own tenant as external, and compares tenants without regard to case', async () => {
+    // A B2B guest is an object in the host directory, so its tenantId may be ours;
+    // the guest role is then the only sign it is from another organisation.
+    const stub = createGraphStub();
+    stub.setGet({
+      value: [{
+        ...CHAT,
+        members: [
+          { displayName: 'Jane Doe', email: 'jdoe@example.com', tenantId: TENANT_ID.toUpperCase(), roles: ['owner'] },
+          { displayName: 'Contoso Guest', email: 'guest@contoso.com', tenantId: TENANT_ID, roles: ['guest'] },
+          { displayName: null, email: 'nobody@example.com', tenantId: TENANT_ID },
+        ],
+      }],
+    });
+    const service = createService(stub);
+
+    const [chat] = await service.listChats({ includeMembers: true });
+
+    expect(chat.members!.map((m) => m.external)).toEqual([false, true, false]);
+    expect(chat.members![1].roles).toEqual(['guest']);
+    // The names list is the members' names, so the two never disagree on who is in the chat.
+    expect(chat.memberNames).toEqual(['Jane Doe', 'Contoso Guest']);
   });
 
   it('returns no members when they were not asked for', async () => {

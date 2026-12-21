@@ -241,6 +241,14 @@ export interface ChatMemberInfo {
   email?: string;
   tenantId?: string;
   userId?: string;
+  /** Graph's member roles, when it sent any: "owner", or "guest" for a B2B guest. */
+  roles?: string[];
+  /**
+   * From another organisation: a home tenant other than the configured one, or
+   * the guest role. Absent when neither can be judged (the configured tenant is
+   * not a tenant id, and the member is not a guest).
+   */
+  external?: boolean;
 }
 
 /**
