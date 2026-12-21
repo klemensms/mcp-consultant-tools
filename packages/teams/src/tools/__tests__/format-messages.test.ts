@@ -164,7 +164,7 @@ describe('formatChats members', () => {
   it('shows the tenant when it could not judge external, so an outsider never reads as a colleague', () => {
     // TEAMS_TENANT_ID may be a domain, so external is unset; the tenant is then the only signal left.
     const output = formatChats([{ ...CHAT, members: [{ name: 'Contoso Guest', email: 'guest@contoso.com', tenantId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' }] }]);
-    expect(output).toContain('Contoso Guest <guest@contoso.com> (tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)');
+    expect(output).toContain('Contoso Guest <guest@contoso.com> tenant:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
   });
 
   it('says the tenant is unknown when neither external nor a tenant could be read', () => {
