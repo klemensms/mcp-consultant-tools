@@ -15,12 +15,12 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** The URL without the punctuation around it: a closing bracket belongs to it only when it opened there. */
+/** The URL without the punctuation after it: a closing bracket belongs to it only when it opened there. */
 function trimUrl(match: string): string {
   let url = match;
   for (;;) {
-    const unopened = url.endsWith(')') && url.split(')').length > url.split('(').length;
-    if (!unopened && !/[.,;:!?]$/.test(url)) return url;
+    const unopened = [['(', ')'], ['[', ']']].some(([open, close]) => url.endsWith(close) && url.split(close).length > url.split(open).length);
+    if (!unopened && !/[.,;:!?'\u2019*]$/.test(url)) return url;
     url = url.slice(0, -1);
   }
 }
@@ -28,7 +28,7 @@ function trimUrl(match: string): string {
 function textToHtml(text: string): string {
   let html = '';
   let done = 0;
-  for (const match of text.matchAll(/https?:\/\/[^\s<>"'\]]+/g)) {
+  for (const match of text.matchAll(/https?:\/\/(?:(?!\]\()[^\s<>"\u201c\u201d])+/g)) {
     const url = trimUrl(match[0]);
     html += escapeHtml(text.slice(done, match.index)) + `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`;
     done = match.index + url.length;
@@ -62,7 +62,7 @@ function findTeamsBlock(html: string, joinUrl: string): string | null {
   while (above && !above.textContent?.trim()) above = above.previousSibling;
   if (above && isRule(above)) start = above;
 
-  // The block ends with its last Teams link or rule; what follows is old text.
+  // Outlook's own container is kept to its end. Elsewhere the block ends with its last Teams link or rule; what follows is old text.
   const isTeamsPart = (node: Node) =>
     isRule(node) ||
     (node.nodeType === 1 &&
@@ -73,7 +73,7 @@ function findTeamsBlock(html: string, joinUrl: string): string | null {
   let length = 0;
   for (let node: Node | null = start; node; node = node.nextSibling) {
     nodes.push(node);
-    if (isTeamsPart(node) || node.contains(link)) length = nodes.length;
+    if (holder.classList.contains('me-email-text') || isTeamsPart(node) || node.contains(link)) length = nodes.length;
   }
   const block = holder === document.body ? document.createElement('div') : (holder.cloneNode(false) as Element);
   block.append(...nodes.slice(0, length).map((node) => node.cloneNode(true)));

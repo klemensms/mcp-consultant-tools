@@ -160,6 +160,11 @@ describe('the body sent for a Teams meeting', () => {
     ['(https://example.com/a).', '(<a href="https://example.com/a">https://example.com/a</a>).'],
     ['https://example.com/Foo_(bar)', '<a href="https://example.com/Foo_(bar)">https://example.com/Foo_(bar)</a>'],
     ['https://example.com/?a=1&b=2', '<a href="https://example.com/?a=1&amp;b=2">https://example.com/?a=1&amp;b=2</a>'],
+    ["https://example.com/Bob's%20plan.docx", '<a href="https://example.com/Bob\'s%20plan.docx">https://example.com/Bob\'s%20plan.docx</a>'],
+    ['https://example.com/f?ids[]=1', '<a href="https://example.com/f?ids[]=1">https://example.com/f?ids[]=1</a>'],
+    ['\u201chttps://example.com/a\u201d', '\u201c<a href="https://example.com/a">https://example.com/a</a>\u201d'],
+    ['**https://example.com/a**', '**<a href="https://example.com/a">https://example.com/a</a>**'],
+    ['[https://example.com/a](https://example.com/a)', '[<a href="https://example.com/a">https://example.com/a</a>](<a href="https://example.com/a">https://example.com/a</a>)'],
     ['[x](https://example.com/a)', '[x](<a href="https://example.com/a">https://example.com/a</a>)'],
   ])('links the URL in %s', async (text, expected) => {
     expect((await sent(HTML_BODY, text)).html).toContain(`<div>${expected}</div>`);
@@ -187,6 +192,11 @@ describe('the body sent for a Teams meeting', () => {
     expect(html.html).toContain('Dial in by phone');
   });
 
+  it("keeps all of Outlook's own container, to its end", async () => {
+    const { html } = await sent(wrap(HTML_BLOCK.replace('<div>________________</div></div>', '<div>Phone conference ID: 1#</div></div>')));
+    expect(html).toContain('Phone conference ID: 1#');
+  });
+
   it('keeps a block with a heading in another language', async () => {
     const { html } = await sent(HTML_BODY.replace('Microsoft Teams meeting', 'R\u00e9union Microsoft\u00a0Teams'));
     expect(html).toContain('Dial in by phone');
@@ -212,6 +222,36 @@ describe('when the event cannot be read again after the change', () => {
     expect(result.teams).toContain('could not be confirmed');
     expect(result.recording).toContain('Recording will start automatically');
     expect(requests.some((r) => r.path === '/me/onlineMeetings/OM1')).toBe(true);
+  });
+});
+
+describe('the wording of the result', () => {
+  it('does not call a new meeting "not a Teams meeting" when it could not be confirmed', async () => {
+    on('WRITE');
+    const { svc } = answering((r) => (r.method === 'POST' ? { id: 'EVT1' } : graphError(500, 'x', 'down')));
+    const result = await svc.createEvent({
+      subject: 's', start: '2026-07-01T09:00Z', end: '2026-07-01T10:00Z', teamsMeeting: true, recordAutomatically: true,
+    });
+    expect(result.recording).toContain('could not be confirmed');
+  });
+
+  it('says still on, not added, when the link of an online event shows up on the second read', async () => {
+    on('WRITE');
+    let reads = 0;
+    const { svc } = answering((r) => (r.method === 'GET' && reads++ > 0 ? online() : event({ isOnlineMeeting: true })));
+    expect((await svc.updateEvent({ eventId: 'EVT1', subject: 'x' })).teams).toBe('Teams meeting: still on.');
+  });
+
+  it('keeps the join-link-only note when the event could not be read again', async () => {
+    on('WRITE');
+    let reads = 0;
+    const { svc } = answering((r) => {
+      if (r.method === 'PATCH') return { id: 'EVT1' };
+      return reads++ === 0 ? online('<html><body>withheld</body></html>') : graphError(500, 'x', 'down');
+    });
+    const { teams } = await svc.updateEvent({ eventId: 'EVT1', body: 'New text' });
+    expect(teams).toContain('could not be confirmed');
+    expect(teams).toContain('only the join link');
   });
 });
 

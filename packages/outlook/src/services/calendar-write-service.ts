@@ -50,17 +50,17 @@ const HOW_TO_ADD = 'To add one, call calendar-update-event with teamsMeeting: tr
 
 /** What the caller is told about the Teams meeting, read from the event as it is after the change. */
 function teamsResult(event: any, opts: { had: boolean; wanted: boolean; linkOnly?: boolean }) {
+  const linkOnly = opts.linkOnly
+    ? ' Its joining details could not be read, so only the join link was kept under the new text (no meeting ID, passcode or dial-in).' : '';
   if (event?.unconfirmed) {
-    return { teams: 'WARNING: the Teams meeting could not be confirmed, because reading the event again failed. Check it with calendar-get-event.' };
+    return { teams: `WARNING: the Teams meeting could not be confirmed, because reading the event again failed. Check it with calendar-get-event.${linkOnly}` };
   }
   const teamsJoinUrl: string | undefined = event?.onlineMeeting?.joinUrl || undefined;
   let teams: string;
   if (teamsJoinUrl) {
-    teams = !opts.had ? 'Teams meeting: added.'
-      : opts.linkOnly ? 'Teams meeting: still on. Its joining details could not be read, so only the join link was kept under the new text (no meeting ID, passcode or dial-in).'
-        : 'Teams meeting: still on.';
+    teams = opts.had ? `Teams meeting: still on.${linkOnly}` : 'Teams meeting: added.';
   } else if (opts.had) {
-    teams = `WARNING: this event was a Teams meeting before the change and has no join link now. ${HOW_TO_ADD} The new link will differ from the old one.`;
+    teams = `WARNING: this event was an online meeting before the change and has no join link now. ${HOW_TO_ADD} The new link will differ from the old one.`;
   } else if (opts.wanted) {
     teams = `WARNING: a Teams meeting was asked for, but the event has no join link. Read it again with calendar-get-event. ${HOW_TO_ADD}`;
   } else if (addressesOf(event ?? {}).length > 0) {
@@ -157,7 +157,9 @@ export class CalendarWriteService {
     }
     const joinUrl = event?.onlineMeeting?.joinUrl;
     if (!joinUrl) {
-      return 'Recording was not set: this is not a Teams meeting.';
+      return event?.unconfirmed
+        ? 'Recording was not set: the Teams meeting could not be confirmed.'
+        : 'Recording was not set: this is not a Teams meeting.';
     }
     try {
       const found = await this.graph.api('/me/onlineMeetings')
@@ -256,17 +258,17 @@ export class CalendarWriteService {
         throw permissionHint(error, hintGroup(input.calendarOwner, notifies));
       }
     }
-    const wanted = addTeams || Boolean(existing.isOnlineMeeting);
-    updated = await this.withTeamsLink(updated, input.eventId, input.calendarOwner, wanted || joinUrl !== undefined);
+    const had = joinUrl !== undefined || Boolean(existing.isOnlineMeeting);
+    updated = await this.withTeamsLink(updated, input.eventId, input.calendarOwner, addTeams || had);
     const sent = Object.keys(patch).length > 0 ? notified : [];
     const result: EventChangeResult = {
       eventId: input.eventId, webLink: updated?.webLink ?? existing.webLink ?? '', notified: sent, message: notifiedLine(sent),
       ...teamsResult(attendees ? { ...updated, attendees } : updated, {
-        had: joinUrl !== undefined, wanted, linkOnly: kept?.complete === false,
+        had, wanted: addTeams, linkOnly: kept?.complete === false,
       }),
     };
     if (input.recordAutomatically !== undefined) {
-      result.recording = await this.setRecording(updated.unconfirmed ? existing : updated, input.calendarOwner, input.recordAutomatically);
+      result.recording = await this.setRecording(updated.unconfirmed ? { ...existing, unconfirmed: true } : updated, input.calendarOwner, input.recordAutomatically);
     }
     return result;
   }
