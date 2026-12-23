@@ -49,11 +49,16 @@ const ONLINE = { isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness
 const HOW_TO_ADD = 'To add one, call calendar-update-event with teamsMeeting: true (CLI: calendar update --teams).';
 
 /** What the caller is told about the Teams meeting, read from the event as it is after the change. */
-function teamsResult(event: any, opts: { had: boolean; wanted: boolean }) {
+function teamsResult(event: any, opts: { had: boolean; wanted: boolean; linkOnly?: boolean }) {
+  if (event?.unconfirmed) {
+    return { teams: 'WARNING: the Teams meeting could not be confirmed, because reading the event again failed. Check it with calendar-get-event.' };
+  }
   const teamsJoinUrl: string | undefined = event?.onlineMeeting?.joinUrl || undefined;
   let teams: string;
   if (teamsJoinUrl) {
-    teams = opts.had ? 'Teams meeting: still on.' : 'Teams meeting: added.';
+    teams = !opts.had ? 'Teams meeting: added.'
+      : opts.linkOnly ? 'Teams meeting: still on. Its joining details could not be read, so only the join link was kept under the new text (no meeting ID, passcode or dial-in).'
+        : 'Teams meeting: still on.';
   } else if (opts.had) {
     teams = `WARNING: this event was a Teams meeting before the change and has no join link now. ${HOW_TO_ADD} The new link will differ from the old one.`;
   } else if (opts.wanted) {
@@ -121,10 +126,10 @@ export class CalendarWriteService {
     return `${calendarRoot(owner)}/events/${encodeURIComponent(eventId)}`;
   }
 
-  private async readEvent(eventId: string, owner?: string): Promise<any> {
+  private async readEvent(eventId: string, owner?: string, withBody = false): Promise<any> {
     try {
       return await this.graph.api(this.eventPath(eventId, owner))
-        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'webLink', 'body'])
+        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'webLink', ...(withBody ? ['body'] : [])])
         .get();
     } catch (error) {
       throw permissionHint(error, owner ? 'calendar-delegate' : 'calendar-read');
@@ -137,7 +142,7 @@ export class CalendarWriteService {
     try {
       return await this.readEvent(eventId, owner);
     } catch {
-      return event;
+      return { ...event, unconfirmed: true };
     }
   }
 
@@ -206,7 +211,7 @@ export class CalendarWriteService {
 
   async updateEvent(input: UpdateEventInput): Promise<EventChangeResult> {
     pregate(input.calendarOwner);
-    const existing = await this.readEvent(input.eventId, input.calendarOwner);
+    const existing = await this.readEvent(input.eventId, input.calendarOwner, input.body !== undefined);
     if (!existing.isOrganizer) {
       throw new Error('Only meetings you organise can be changed. To answer an invitation, use calendar-respond-to-event.');
     }
@@ -229,16 +234,16 @@ export class CalendarWriteService {
     const gainsAttendees = notified.length > 0 && addressesOf(existing).length === 0;
     const addTeams = !joinUrl && (input.teamsMeeting ?? (gainsAttendees && !existing.isOnlineMeeting));
     // A body that already carries the join URL keeps the meeting on, so it goes out as given.
-    const keepBlock = joinUrl !== undefined && input.body !== undefined && !input.body.includes(joinUrl);
+    const kept = joinUrl !== undefined && input.body !== undefined && !input.body.includes(joinUrl)
+      ? bodyWithTeamsBlock(input.body, existing.body?.content ?? '', joinUrl)
+      : undefined;
     const patch: Record<string, unknown> = {
       ...(input.subject !== undefined ? { subject: input.subject } : {}),
       ...(input.start ? { start: graphTime(input.start, 'start') } : {}),
       ...(input.end ? { end: graphTime(input.end, 'end') } : {}),
       ...(input.location !== undefined ? { location: { displayName: input.location } } : {}),
       ...(input.body !== undefined
-        ? { body: keepBlock
-            ? { contentType: 'html', content: bodyWithTeamsBlock(input.body, existing.body?.content ?? '', joinUrl) }
-            : { contentType: 'text', content: input.body } }
+        ? { body: kept ? { contentType: 'html', content: kept.html } : { contentType: 'text', content: input.body } }
         : {}),
       ...(attendees ? { attendees } : {}),
       ...(addTeams ? ONLINE : {}),
@@ -251,14 +256,17 @@ export class CalendarWriteService {
         throw permissionHint(error, hintGroup(input.calendarOwner, notifies));
       }
     }
-    updated = await this.withTeamsLink(updated, input.eventId, input.calendarOwner, addTeams || joinUrl !== undefined);
+    const wanted = addTeams || Boolean(existing.isOnlineMeeting);
+    updated = await this.withTeamsLink(updated, input.eventId, input.calendarOwner, wanted || joinUrl !== undefined);
     const sent = Object.keys(patch).length > 0 ? notified : [];
     const result: EventChangeResult = {
       eventId: input.eventId, webLink: updated?.webLink ?? existing.webLink ?? '', notified: sent, message: notifiedLine(sent),
-      ...teamsResult(attendees ? { ...updated, attendees } : updated, { had: joinUrl !== undefined, wanted: addTeams }),
+      ...teamsResult(attendees ? { ...updated, attendees } : updated, {
+        had: joinUrl !== undefined, wanted, linkOnly: kept?.complete === false,
+      }),
     };
     if (input.recordAutomatically !== undefined) {
-      result.recording = await this.setRecording(updated, input.calendarOwner, input.recordAutomatically);
+      result.recording = await this.setRecording(updated.unconfirmed ? existing : updated, input.calendarOwner, input.recordAutomatically);
     }
     return result;
   }

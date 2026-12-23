@@ -22,7 +22,8 @@ const HTML_BODY = `<html><head></head><body><p>Old text</p><br>${HTML_BLOCK}</bo
 
 /** The block in a body that was sent as plain text. */
 const plainBlock = (join: string) =>
-  `Microsoft Teams meeting<br>Join: <a href="${SHORT}">${SHORT}</a><br>System reference: <a href="${join}">${join}</a><br>Dial in by phone<br>`;
+  `Microsoft Teams meeting<br>Join: <a href="${SHORT}">${SHORT}</a><br>System reference: <a href="${join}">${join}</a><br>________________<br>Dial in by phone<br>Phone conference ID: 1#<br>` +
+  '________________<br>Meeting options: <a href="https://teams.example.com/meetingOptions/">options</a>';
 const plainBody = (inner: string) =>
   `<html><head></head><body><font size="2"><span><div class="PlainText">${inner}</div></span></font></body></html>`;
 
@@ -142,6 +143,88 @@ describe('updateEvent with a new body on a Teams meeting', () => {
   });
 });
 
+describe('the body sent for a Teams meeting', () => {
+  const sent = async (content: string, body = 'New text') => {
+    on('WRITE');
+    const { svc, requests } = outlook(online(content));
+    const result = await svc.updateEvent({ eventId: 'EVT1', body });
+    return { html: patchOf(requests).body.content as string, result };
+  };
+  const wrap = (inner: string) => `<html><body>${inner}</body></html>`;
+  const LINK = `<a href="${JOIN}">System reference</a>`;
+
+  it.each([
+    ['See <https://example.com/a>.', 'See &lt;<a href="https://example.com/a">https://example.com/a</a>&gt;.'],
+    ['See "https://example.com/a" now', 'See &quot;<a href="https://example.com/a">https://example.com/a</a>&quot; now'],
+    ["'https://example.com/a'", "'<a href=\"https://example.com/a\">https://example.com/a</a>'"],
+    ['(https://example.com/a).', '(<a href="https://example.com/a">https://example.com/a</a>).'],
+    ['https://example.com/Foo_(bar)', '<a href="https://example.com/Foo_(bar)">https://example.com/Foo_(bar)</a>'],
+    ['https://example.com/?a=1&b=2', '<a href="https://example.com/?a=1&amp;b=2">https://example.com/?a=1&amp;b=2</a>'],
+    ['[x](https://example.com/a)', '[x](<a href="https://example.com/a">https://example.com/a</a>)'],
+  ])('links the URL in %s', async (text, expected) => {
+    expect((await sent(HTML_BODY, text)).html).toContain(`<div>${expected}</div>`);
+  });
+
+  it.each([
+    ['a link without text, then a Teams line', `<p>Old</p><a href="${JOIN}"><img src="cid:1"></a><p>Microsoft Teams</p>`],
+    ['the link before the heading', `${LINK}<p>Microsoft Teams meeting</p>`],
+    ['no heading', `<p>Old</p>${LINK}`],
+    ['the link in a table', `<table><tr><td>Microsoft Teams meeting</td></tr><tr><td>${LINK}</td></tr></table>`],
+    ['an empty body', ''],
+  ])('always carries the join URL: %s', async (_name, inner) => {
+    const { html, result } = await sent(wrap(inner));
+    expect(html).toContain(`href="${JOIN}"`);
+    expect(html).not.toContain('Old');
+    expect(result.hasTeamsLink).toBe(true);
+  });
+
+  it('drops old text below the block and beside it in the same element', async () => {
+    const plain = await sent(plainBody(`${plainBlock(JOIN)}<br>Old agenda`));
+    expect(plain.html).not.toContain('Old agenda');
+    expect(plain.html).toContain('Dial in by phone');
+    const html = await sent(wrap(HTML_BLOCK.replace('lang="en-GB">', 'lang="en-GB"><p>Old text</p>')));
+    expect(html.html).not.toContain('Old text');
+    expect(html.html).toContain('Dial in by phone');
+  });
+
+  it('keeps a block with a heading in another language', async () => {
+    const { html } = await sent(HTML_BODY.replace('Microsoft Teams meeting', 'R\u00e9union Microsoft\u00a0Teams'));
+    expect(html).toContain('Dial in by phone');
+  });
+
+  it('says so when only the join link could be kept', async () => {
+    expect((await sent(HTML_BODY)).result.teams).toBe('Teams meeting: still on.');
+    expect((await sent(wrap('withheld'))).result.teams).toContain('only the join link');
+  });
+});
+
+describe('when the event cannot be read again after the change', () => {
+  it('says the Teams meeting is unconfirmed, not lost, and still sets recording on it', async () => {
+    on('WRITE');
+    let reads = 0;
+    const { svc, requests } = answering((r) => {
+      if (r.path.startsWith('/me/onlineMeetings')) return r.method === 'GET' ? { value: [{ id: 'OM1' }] } : { id: 'OM1' };
+      if (r.method === 'PATCH') return { id: 'EVT1' };
+      return reads++ === 0 ? online() : graphError(500, 'x', 'down');
+    });
+    const result = await svc.updateEvent({ eventId: 'EVT1', subject: 'x', recordAutomatically: true });
+    expect(result).not.toHaveProperty('hasTeamsLink');
+    expect(result.teams).toContain('could not be confirmed');
+    expect(result.recording).toContain('Recording will start automatically');
+    expect(requests.some((r) => r.path === '/me/onlineMeetings/OM1')).toBe(true);
+  });
+});
+
+describe('updateEvent on a series and on a delegate calendar', () => {
+  it('keeps the block on the owner\'s calendar', async () => {
+    on('DELEGATE');
+    const { svc, requests } = outlook(online());
+    await svc.updateEvent({ eventId: 'SERIES1', body: 'New text', calendarOwner: 'jdoe@example.com' });
+    expect(requests.find((r) => r.method === 'PATCH')!.path).toBe('/users/jdoe%40example.com/events/SERIES1');
+    expect(patchOf(requests).body.content).toContain(HTML_BLOCK);
+  });
+});
+
 describe('updateEvent and an event without a Teams meeting', () => {
   it('adds one when the event gains its first attendees', async () => {
     on('INVITE');
@@ -177,6 +260,14 @@ describe('updateEvent and an event without a Teams meeting', () => {
     const result = await svc.updateEvent({ eventId: 'EVT1', body: 'New text', teamsMeeting: true });
     expect(patchOf(requests)).toMatchObject({ isOnlineMeeting: true, body: { contentType: 'text', content: 'New text' } });
     expect(result.hasTeamsLink).toBe(true);
+  });
+
+  it('warns when an online event without a join URL gains its first attendees', async () => {
+    on('INVITE');
+    const { svc, requests } = answering(() => event({ isOnlineMeeting: true }));
+    const result = await svc.updateEvent({ eventId: 'EVT1', attendees: ['jdoe@example.com'] });
+    expect(requests.map((r) => r.method)).toEqual(['GET', 'PATCH', 'GET']);
+    expect(result.teams).toContain('WARNING');
   });
 
   it('refuses teamsMeeting false on a Teams meeting: Graph ignores it', async () => {
