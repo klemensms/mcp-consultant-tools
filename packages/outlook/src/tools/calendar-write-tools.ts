@@ -32,7 +32,7 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
   server.tool(
     'calendar-create-event',
     'Create an appointment, or a meeting with attendees. A meeting with attendees gets a Teams link unless teamsMeeting is false, ' +
-      'and the invitations go out at once.' + SWITCHES,
+      'and the invitations go out at once. Returns hasTeamsLink and teamsJoinUrl: check them.' + SWITCHES,
     {
       subject: z.string(),
       start: when('Start'),
@@ -55,16 +55,22 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
   server.tool(
     'calendar-update-event',
     'Change an event you organise: time, subject, location, text or attendees. Pass an occurrence id to change one occurrence, ' +
-      'or its seriesMasterId to change the whole series. For a meeting with attendees the update goes out at once.' + SWITCHES,
+      'or its seriesMasterId to change the whole series. For a meeting with attendees the update goes out at once. ' +
+      'A new body on a Teams meeting keeps the Teams block under your text: Outlook switches the meeting off, and its join link dies, ' +
+      'when the join URL leaves the body. An event that gains its first attendees gets a Teams link unless teamsMeeting is false. ' +
+      'Returns hasTeamsLink and teamsJoinUrl: check them.' + SWITCHES,
     {
       eventId: z.string().describe('Event id, or a seriesMasterId for the whole series'),
       subject: z.string().optional(),
       start: when('New start').optional(),
       end: when('New end').optional(),
       location: z.string().optional(),
-      body: z.string().optional(),
+      body: z.string().optional().describe('New text (plain text), replacing the old text. Leave the Teams joining details out; they are kept for you.'),
       attendees: addresses.optional().describe('Replaces the required attendees'),
       optionalAttendees: addresses.optional().describe('Replaces the optional attendees'),
+      teamsMeeting: z.boolean().optional().describe(
+        'true adds a Teams link to an event without one. Default: yes when the event gains its first attendees. false on a Teams meeting is refused.'
+      ),
       recordAutomatically: record,
       calendarOwner: owner,
     },
