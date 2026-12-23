@@ -13,6 +13,7 @@ import { permissionHint, requireCalendarSwitch } from '../permissions.js';
 import type { CalendarGroup } from '../permissions.js';
 import type { GraphClientProvider } from './mail-read-service.js';
 import { calendarRoot, graphTime, toUtc } from './calendar-shared.js';
+import { bodyWithTeamsBlock } from './teams-block.js';
 import type { EventChangeResult } from '../types.js';
 
 export const NO_ONE_NOTIFIED = 'No one was notified.';
@@ -35,11 +36,34 @@ export interface UpdateEventInput {
   subject?: string; start?: string; end?: string; location?: string; body?: string;
   /** Replaces the attendee list when given. */
   attendees?: string[]; optionalAttendees?: string[];
+  /** Default: true when the event gains its first attendees. False is refused on a Teams meeting. */
+  teamsMeeting?: boolean;
   recordAutomatically?: boolean;
 }
 
 function notifiedLine(notified: string[]): string {
   return notified.length ? `Notified: ${notified.join(', ')}.` : NO_ONE_NOTIFIED;
+}
+
+const ONLINE = { isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness' };
+const HOW_TO_ADD = 'To add one, call calendar-update-event with teamsMeeting: true (CLI: calendar update --teams).';
+
+/** What the caller is told about the Teams meeting, read from the event as it is after the change. */
+function teamsResult(event: any, opts: { had: boolean; wanted: boolean }) {
+  const teamsJoinUrl: string | undefined = event?.onlineMeeting?.joinUrl || undefined;
+  let teams: string;
+  if (teamsJoinUrl) {
+    teams = opts.had ? 'Teams meeting: still on.' : 'Teams meeting: added.';
+  } else if (opts.had) {
+    teams = `WARNING: this event was a Teams meeting before the change and has no join link now. ${HOW_TO_ADD} The new link will differ from the old one.`;
+  } else if (opts.wanted) {
+    teams = `WARNING: a Teams meeting was asked for, but the event has no join link. Read it again with calendar-get-event. ${HOW_TO_ADD}`;
+  } else if (addressesOf(event ?? {}).length > 0) {
+    teams = `This meeting has no Teams link. ${HOW_TO_ADD}`;
+  } else {
+    teams = 'No Teams meeting.';
+  }
+  return { hasTeamsLink: Boolean(teamsJoinUrl), ...(teamsJoinUrl ? { teamsJoinUrl } : {}), teams };
 }
 
 function addressesOf(event: any): string[] {
@@ -100,10 +124,20 @@ export class CalendarWriteService {
   private async readEvent(eventId: string, owner?: string): Promise<any> {
     try {
       return await this.graph.api(this.eventPath(eventId, owner))
-        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'webLink'])
+        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'webLink', 'body'])
         .get();
     } catch (error) {
       throw permissionHint(error, owner ? 'calendar-delegate' : 'calendar-read');
+    }
+  }
+
+  /** The event with its join link: read once more when a link is expected and the reply has none yet. */
+  private async withTeamsLink(event: any, eventId: string, owner: string | undefined, expected: boolean): Promise<any> {
+    if (!expected || event?.onlineMeeting?.joinUrl) return event;
+    try {
+      return await this.readEvent(eventId, owner);
+    } catch {
+      return event;
     }
   }
 
@@ -147,8 +181,7 @@ export class CalendarWriteService {
       start: graphTime(input.start, 'start'),
       end: graphTime(input.end, 'end'),
       attendees,
-      isOnlineMeeting: teams,
-      ...(teams ? { onlineMeetingProvider: 'teamsForBusiness' } : {}),
+      ...(teams ? ONLINE : { isOnlineMeeting: false }),
       ...(input.location ? { location: { displayName: input.location } } : {}),
       ...(input.body ? { body: { contentType: 'text', content: input.body } } : {}),
       ...(input.showAs ? { showAs: input.showAs } : {}),
@@ -159,8 +192,12 @@ export class CalendarWriteService {
     } catch (error) {
       throw permissionHint(error, hintGroup(input.calendarOwner, notifies));
     }
+    created = await this.withTeamsLink(created, created.id, input.calendarOwner, teams);
     const notified = attendees.map((a) => a.emailAddress.address);
-    const result: EventChangeResult = { eventId: created.id, webLink: created.webLink ?? '', notified, message: notifiedLine(notified) };
+    const result: EventChangeResult = {
+      eventId: created.id, webLink: created.webLink ?? '', notified, message: notifiedLine(notified),
+      ...teamsResult({ ...created, attendees }, { had: false, wanted: teams }),
+    };
     if (input.recordAutomatically) {
       result.recording = await this.setRecording(created, input.calendarOwner, true);
     }
@@ -179,13 +216,32 @@ export class CalendarWriteService {
     const notifies = notified.length > 0 || addressesOf(existing).length > 0;
     gate(input.calendarOwner, notifies);
     if (input.start && input.end) checkOrder(input.start, input.end);
+    const joinUrl: string | undefined = existing.onlineMeeting?.joinUrl || undefined;
+    if (input.teamsMeeting === false && (joinUrl || existing.isOnlineMeeting)) {
+      throw new Error('A Teams meeting cannot be switched off here: Microsoft Graph ignores it. Nothing was changed. Switch it off in Outlook.');
+    }
+    if (input.body !== undefined && existing.isOnlineMeeting && !joinUrl) {
+      throw new Error(
+        'Nothing was changed: a new body would switch the online meeting off, and the event has no join link to keep in it. ' +
+          'Try again in a minute if the meeting was only just created, or change the text in Outlook.'
+      );
+    }
+    const gainsAttendees = notified.length > 0 && addressesOf(existing).length === 0;
+    const addTeams = !joinUrl && (input.teamsMeeting ?? (gainsAttendees && !existing.isOnlineMeeting));
+    // A body that already carries the join URL keeps the meeting on, so it goes out as given.
+    const keepBlock = joinUrl !== undefined && input.body !== undefined && !input.body.includes(joinUrl);
     const patch: Record<string, unknown> = {
       ...(input.subject !== undefined ? { subject: input.subject } : {}),
       ...(input.start ? { start: graphTime(input.start, 'start') } : {}),
       ...(input.end ? { end: graphTime(input.end, 'end') } : {}),
       ...(input.location !== undefined ? { location: { displayName: input.location } } : {}),
-      ...(input.body !== undefined ? { body: { contentType: 'text', content: input.body } } : {}),
+      ...(input.body !== undefined
+        ? { body: keepBlock
+            ? { contentType: 'html', content: bodyWithTeamsBlock(input.body, existing.body?.content ?? '', joinUrl) }
+            : { contentType: 'text', content: input.body } }
+        : {}),
       ...(attendees ? { attendees } : {}),
+      ...(addTeams ? ONLINE : {}),
     };
     let updated: any = existing;
     if (Object.keys(patch).length > 0) {
@@ -195,12 +251,14 @@ export class CalendarWriteService {
         throw permissionHint(error, hintGroup(input.calendarOwner, notifies));
       }
     }
+    updated = await this.withTeamsLink(updated, input.eventId, input.calendarOwner, addTeams || joinUrl !== undefined);
     const sent = Object.keys(patch).length > 0 ? notified : [];
     const result: EventChangeResult = {
       eventId: input.eventId, webLink: updated?.webLink ?? existing.webLink ?? '', notified: sent, message: notifiedLine(sent),
+      ...teamsResult(attendees ? { ...updated, attendees } : updated, { had: joinUrl !== undefined, wanted: addTeams }),
     };
     if (input.recordAutomatically !== undefined) {
-      result.recording = await this.setRecording(existing, input.calendarOwner, input.recordAutomatically);
+      result.recording = await this.setRecording(updated, input.calendarOwner, input.recordAutomatically);
     }
     return result;
   }

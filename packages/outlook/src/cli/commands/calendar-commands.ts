@@ -88,7 +88,7 @@ export function registerCalendarCommands(program: Command, ctx: ServiceContext):
 }
 
 function changeSummary(r: EventChangeResult): string {
-  return [`  ${r.message}`, r.recording ? `  ${r.recording}` : '', `  id: ${r.eventId}`].filter(Boolean).join('\n');
+  return [`  ${r.message}`, r.teams ? `  ${r.teams}` : '', r.teamsJoinUrl ? `  Teams link: ${r.teamsJoinUrl}` : '', r.recording ? `  ${r.recording}` : '', `  id: ${r.eventId}`].filter(Boolean).join('\n');
 }
 
 export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceContext): void {
@@ -101,6 +101,7 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
     .option('--optional <emails>', 'Optional attendees, comma-separated', list)
     .option('--location <text>', 'Location')
     .option('--body <text>', 'Invitation text')
+    .option('--teams', 'Add a Teams link (default: when there are attendees)')
     .option('--no-teams', 'No Teams link')
     .option('--record', 'Record automatically')
     .option('--show-as <status>', 'free, tentative, busy, oof or workingElsewhere')
@@ -109,7 +110,7 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
       try {
         const result = await ctx.calendarWrite.createEvent({
           subject: opts.subject, start: opts.start, end: opts.end, attendees: opts.attendees, optionalAttendees: opts.optional,
-          location: opts.location, body: opts.body, teamsMeeting: opts.teams === false ? false : undefined,
+          location: opts.location, body: opts.body, teamsMeeting: opts.teams,
           recordAutomatically: opts.record, showAs: opts.showAs, calendarOwner: opts.owner,
         });
         outputResult({ fileName: 'event-created', data: result, summary: changeSummary(result) });
@@ -125,6 +126,8 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
     .option('--body <text>', 'Text')
     .option('--attendees <emails>', 'Replace required attendees', list)
     .option('--optional <emails>', 'Replace optional attendees', list)
+    .option('--teams', 'Add a Teams link (default: when the event gains its first attendees)')
+    .option('--no-teams', 'Do not add a Teams link')
     .option('--record', 'Record automatically')
     .option('--no-record', 'Stop automatic recording')
     .option('--owner <email>', 'Act on this calendar as its delegate')
@@ -132,7 +135,7 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
       try {
         const result = await ctx.calendarWrite.updateEvent({
           eventId, subject: opts.subject, start: opts.start, end: opts.end, location: opts.location, body: opts.body,
-          attendees: opts.attendees, optionalAttendees: opts.optional, recordAutomatically: opts.record, calendarOwner: opts.owner,
+          attendees: opts.attendees, optionalAttendees: opts.optional, teamsMeeting: opts.teams, recordAutomatically: opts.record, calendarOwner: opts.owner,
         });
         outputResult({ fileName: 'event-updated', data: result, summary: changeSummary(result) });
       } catch (error) { handleCliError(error); }

@@ -165,6 +165,11 @@ export interface EventChangeResult {
   /** Everyone Graph notified; empty when no one was. */
   notified: string[];
   message: string;
+  /** Create and update only: whether the event has a Teams join link after the change. */
+  hasTeamsLink?: boolean;
+  teamsJoinUrl?: string;
+  /** Create and update only: the Teams meeting in one line, a WARNING when its link was lost or never came. */
+  teams?: string;
   /** Only when recordAutomatically was asked for. */
   recording?: string;
 }
