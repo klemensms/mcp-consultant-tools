@@ -58,7 +58,7 @@ If breaking changes were introduced during this release cycle, the master alread
 ## 2. DOCUMENTATION VERIFICATION
 
 - Verify README.md tool/prompt counts match implementation.
-- Verify CLAUDE.md monorepo section has correct counts.
+- Verify AGENTS.md monorepo section has correct counts.
 - Check `docs/documentation/*.md` files are current.
 - Confirm `docs/technical/*.md` reflects new tools / env vars.
 
@@ -119,7 +119,7 @@ If it refuses, fix that first (usually: push). Never publish code that is not on
 
 npm requires a one-time password per publish (`npm publish` fails with `EOTP`). To publish non-interactively, use the npm **automation token** (it bypasses 2FA), stored in 1Password. **Never write the token into the repo** - fetch it at runtime, stage it in a temp `.npmrc` under `$HOME` (outside any git tree), pass it via `--userconfig`, and delete it afterward.
 
-The exact 1Password item / vault / account and the token-fetch snippet live in the untracked **`.claude/publish-auth.local.md`** (recreate from 1Password if missing). This is a **standing rule** (also in the root `CLAUDE.md` → Publishing → npm Authentication): use the token automatically, do NOT prompt for an OTP and do NOT ask the user. If `op read` errors with a sign-in prompt, run `op signin`. If the token 401s, it has been rotated - ask the user to refresh the 1Password item.
+The exact 1Password item / vault / account and the token-fetch snippet live in the untracked **`.claude/publish-auth.local.md`** (recreate from 1Password if missing). This is a **standing rule** (also in the root `AGENTS.md` → Publishing → npm Authentication): use the token automatically, do NOT prompt for an OTP and do NOT ask the user. If `op read` errors with a sign-in prompt, run `op signin`. If the token 401s, it has been rotated - ask the user to refresh the 1Password item.
 
 ### 6c. Publish in dependency order: `core` → `powerplatform-core` → service packages → `meta`
 
@@ -221,7 +221,7 @@ The entry must carry, at minimum:
 - What was verified, and explicitly what was **not** - a release note that overstates verification is worse than one that admits a gap.
 - Anything that broke, surprised you or had to be worked around, in a `learned` field.
 
-`/log` writes both logs: the shareable entry to the repo log and the full one to the vault. **Sanitise the repo entry** - it is committed to a public repo, so no tenant URLs, real filenames, client identifiers or colleague names, only the sanctioned placeholders from the Public Repo Hygiene section of `CLAUDE.md`.
+`/log` writes both logs: the shareable entry to the repo log and the full one to the vault. **Sanitise the repo entry** - it is committed to a public repo, so no tenant URLs, real filenames, client identifiers or colleague names, only the sanctioned placeholders from the Public Repo Hygiene section of `AGENTS.md`.
 
 Commit the log change and push it, so the repo log on the remote matches what was published.
 

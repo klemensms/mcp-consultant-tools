@@ -431,7 +431,7 @@ Before promoting to production, verify:
 - [ ] Cross-service integrations work (if applicable)
 - [ ] All features from release notes tested and verified
 - [ ] **Release notes finalized** (beta references removed, file renamed to `vX.Y.Z.md`)
-- [ ] Documentation updated (README.md, CLAUDE.md, docs/documentation/*.md)
+- [ ] Documentation updated (README.md, AGENTS.md, docs/documentation/*.md)
 
 ## Quick Reference
 

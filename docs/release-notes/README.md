@@ -1,6 +1,6 @@
 # Release Notes
 
-This folder follows the **master-doc model** documented in the root `CLAUDE.md`.
+This folder follows the **master-doc model** documented in the root `AGENTS.md`.
 
 ## What's at the top level
 

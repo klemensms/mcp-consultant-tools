@@ -131,4 +131,4 @@ done
 
 ## Documentation to update on CLI changes
 
-`packages/{pkg}/CLAUDE.md` (CLI Usage) • `docs/technical/{INTEGRATION}_TECHNICAL.md` (CLI Architecture - primary reference) • binary mapping table in `package-binaries.md` (only if a new package or rename).
+`packages/{pkg}/AGENTS.md` (CLI Usage) • `docs/technical/{INTEGRATION}_TECHNICAL.md` (CLI Architecture - primary reference) • binary mapping table in `package-binaries.md` (only if a new package or rename).

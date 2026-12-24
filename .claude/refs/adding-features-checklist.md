@@ -9,7 +9,7 @@
 5. Update `.mcp.json.example` if new env vars (the consolidated config reference at the repo root)
 6. Update `docs/technical/{INTEGRATION}_TECHNICAL.md` (XML-tagged tool reference)
 7. Update `docs/documentation/{integration}.md` ONLY if user-facing (env vars, flags, prompts)
-8. Update `README.md` and package `CLAUDE.md` if needed
+8. Update `README.md` and package `AGENTS.md` if needed
 
 ## Writing a response mapper (hard rule)
 
@@ -57,6 +57,6 @@ that does not have it. Record why the version was chosen next to the pin.
 
 - Follow the canonical structure (see `package-architecture.md`). Reference: `packages/azure-devops/`.
 - Update `package.json` (MCP bin, CLI bin, `commander` dep), `.mcp.json.example` (add a server block), `README.md`, `scripts/publish-all.sh` PACKAGES array.
-- Create package `CLAUDE.md`, `docs/documentation/{integration}.md`, `docs/technical/{INTEGRATION}_TECHNICAL.md`.
+- Create package `AGENTS.md`, `docs/documentation/{integration}.md`, `docs/technical/{INTEGRATION}_TECHNICAL.md`.
 - Wire into the meta package imports.
 - Add row to the binary mapping table in `package-binaries.md`.
