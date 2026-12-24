@@ -13,7 +13,7 @@ async function run(...args: string[]) {
   const calls: any[] = [];
   const answer = async (input: any) => {
     calls.push(input);
-    return { eventId: 'EVT1', webLink: 'w', notified: [], message: 'No one was notified.', hasTeamsLink: true, teamsJoinUrl: JOIN, teams: 'Teams meeting: added.' };
+    return { eventId: 'EVT1', webLink: 'w', notified: [], message: 'No one was notified.', hasTeamsLink: true, teamsJoinUrl: JOIN, teams: 'Teams meeting: added.', sensitivity: 'private' };
   };
   const ctx: any = { calendarWrite: { createEvent: answer, updateEvent: answer } };
   const program = new Command();
@@ -25,11 +25,18 @@ const CREATE = ['create', '--subject', 's', '--start', '2026-07-01T09:00', '--en
 
 afterEach(() => { printed.length = 0; });
 
-describe('calendar create and update: the Teams option', () => {
+describe('calendar create and update: the Teams and private options', () => {
   it.each([[CREATE], [['update', 'EVT1']]])('leaves the default to the service, and passes --teams and --no-teams (%j)', async (base) => {
     expect((await run(...base)).teamsMeeting).toBeUndefined();
     expect((await run(...base, '--teams')).teamsMeeting).toBe(true);
     expect((await run(...base, '--no-teams')).teamsMeeting).toBe(false);
+  });
+
+  it.each([[CREATE], [['update', 'EVT1']]])('passes --private and --no-private, and nothing when left out (%j)', async (base) => {
+    expect((await run(...base)).private).toBeUndefined();
+    expect((await run(...base, '--private')).private).toBe(true);
+    expect((await run(...base, '--no-private')).private).toBe(false);
+    expect(printed[0]).toContain('Sensitivity: private');
   });
 
   it.each([[CREATE], [['update', 'EVT1']]])('prints the Teams line and the join link (%j)', async (base) => {

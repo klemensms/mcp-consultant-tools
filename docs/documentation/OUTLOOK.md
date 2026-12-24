@@ -38,8 +38,8 @@ Read and act on your own Outlook mailbox and calendar through Microsoft Graph, s
 | `calendar-get-event` | `OUTLOOK_ENABLE_CALENDAR_READ` (on unless `false`); `OUTLOOK_ENABLE_CALENDAR_SHARED` for a colleague's | One event in full |
 | `calendar-get-schedule` | `OUTLOOK_ENABLE_CALENDAR_READ` (on unless `false`) | Free/busy for several people, even if they share nothing |
 | `calendar-find-meeting-times` | `OUTLOOK_ENABLE_CALENDAR_READ` (on unless `false`) | Suggested slots when everyone is free |
-| `calendar-create-event` | `OUTLOOK_ENABLE_CALENDAR_WRITE`, or `_INVITE` with attendees | An appointment, or a meeting (invitations go out at once) |
-| `calendar-update-event` | `OUTLOOK_ENABLE_CALENDAR_WRITE`, or `_INVITE` with attendees | Change an event you organise; a Teams meeting stays on when the text changes, and one is added with the first attendees |
+| `calendar-create-event` | `OUTLOOK_ENABLE_CALENDAR_WRITE`, or `_INVITE` with attendees | An appointment, or a meeting (invitations go out at once); `private` hides its details from people who can see your calendar, not from a delegate allowed to see private items or from attendees |
+| `calendar-update-event` | `OUTLOOK_ENABLE_CALENDAR_WRITE`, or `_INVITE` with attendees | Change an event you organise; a Teams meeting stays on when the text changes, and one is added with the first attendees; `private` as above |
 | `calendar-cancel-event` | `OUTLOOK_ENABLE_CALENDAR_WRITE`, or `_INVITE` with attendees | Cancel a meeting you organise, or delete your own appointment |
 | `calendar-respond-to-event` | `OUTLOOK_ENABLE_CALENDAR_INVITE` | Accept, tentatively accept or decline an invitation |
 

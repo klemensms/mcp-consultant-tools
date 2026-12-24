@@ -27,6 +27,8 @@ export interface CreateEventInput {
   /** Default false. Task 6. */
   recordAutomatically?: boolean;
   showAs?: 'free' | 'tentative' | 'busy' | 'oof' | 'workingElsewhere';
+  /** true: private, false: normal, left out: not sent. */
+  private?: boolean;
   /** Email of the calendar's owner, to act as their delegate. */
   calendarOwner?: string;
 }
@@ -38,6 +40,8 @@ export interface UpdateEventInput {
   attendees?: string[]; optionalAttendees?: string[];
   /** Default: true when the event gains its first attendees. False is refused on a Teams meeting. */
   teamsMeeting?: boolean;
+  /** true: private, false: normal, left out: unchanged. */
+  private?: boolean;
   recordAutomatically?: boolean;
 }
 
@@ -69,6 +73,10 @@ function teamsResult(event: any, opts: { had: boolean; wanted: boolean; linkOnly
     teams = 'No Teams meeting.';
   }
   return { hasTeamsLink: Boolean(teamsJoinUrl), ...(teamsJoinUrl ? { teamsJoinUrl } : {}), teams };
+}
+
+function sensitivityOf(value: boolean | undefined) {
+  return value === undefined ? {} : { sensitivity: value ? 'private' : 'normal' };
 }
 
 function addressesOf(event: any): string[] {
@@ -129,7 +137,7 @@ export class CalendarWriteService {
   private async readEvent(eventId: string, owner?: string, withBody = false): Promise<any> {
     try {
       return await this.graph.api(this.eventPath(eventId, owner))
-        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'webLink', ...(withBody ? ['body'] : [])])
+        .select(['id', 'subject', 'isOrganizer', 'attendees', 'organizer', 'onlineMeeting', 'isOnlineMeeting', 'allowNewTimeProposals', 'sensitivity', 'webLink', ...(withBody ? ['body'] : [])])
         .get();
     } catch (error) {
       throw permissionHint(error, owner ? 'calendar-delegate' : 'calendar-read');
@@ -192,6 +200,7 @@ export class CalendarWriteService {
       ...(input.location ? { location: { displayName: input.location } } : {}),
       ...(input.body ? { body: { contentType: 'text', content: input.body } } : {}),
       ...(input.showAs ? { showAs: input.showAs } : {}),
+      ...sensitivityOf(input.private),
     };
     let created: any;
     try {
@@ -203,6 +212,7 @@ export class CalendarWriteService {
     const notified = attendees.map((a) => a.emailAddress.address);
     const result: EventChangeResult = {
       eventId: created.id, webLink: created.webLink ?? '', notified, message: notifiedLine(notified),
+      ...(created.sensitivity ? { sensitivity: created.sensitivity } : {}),
       ...teamsResult({ ...created, attendees }, { had: false, wanted: teams }),
     };
     if (input.recordAutomatically) {
@@ -247,6 +257,7 @@ export class CalendarWriteService {
       ...(input.body !== undefined
         ? { body: kept ? { contentType: 'html', content: kept.html } : { contentType: 'text', content: input.body } }
         : {}),
+      ...sensitivityOf(input.private),
       ...(attendees ? { attendees } : {}),
       ...(addTeams ? ONLINE : {}),
     };
@@ -263,6 +274,7 @@ export class CalendarWriteService {
     const sent = Object.keys(patch).length > 0 ? notified : [];
     const result: EventChangeResult = {
       eventId: input.eventId, webLink: updated?.webLink ?? existing.webLink ?? '', notified: sent, message: notifiedLine(sent),
+      ...(updated?.sensitivity ? { sensitivity: updated.sensitivity } : {}),
       ...teamsResult(attendees ? { ...updated, attendees } : updated, {
         had, wanted: addTeams, linkOnly: kept?.complete === false,
       }),

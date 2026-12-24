@@ -88,7 +88,8 @@ export function registerCalendarCommands(program: Command, ctx: ServiceContext):
 }
 
 function changeSummary(r: EventChangeResult): string {
-  return [`  ${r.message}`, r.teams ? `  ${r.teams}` : '', r.teamsJoinUrl ? `  Teams link: ${r.teamsJoinUrl}` : '', r.recording ? `  ${r.recording}` : '', `  id: ${r.eventId}`].filter(Boolean).join('\n');
+  return [`  ${r.message}`, r.teams ? `  ${r.teams}` : '', r.teamsJoinUrl ? `  Teams link: ${r.teamsJoinUrl}` : '', r.recording ? `  ${r.recording}` : '',
+    r.sensitivity ? `  Sensitivity: ${r.sensitivity}` : '', `  id: ${r.eventId}`].filter(Boolean).join('\n');
 }
 
 export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceContext): void {
@@ -104,6 +105,8 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
     .option('--teams', 'Add a Teams link (default: when there are attendees)')
     .option('--no-teams', 'No Teams link')
     .option('--record', 'Record automatically')
+    .option('--private', 'Mark private: hidden from people who can see your calendar, not from a delegate allowed to see private items; attendees added later receive the text')
+    .option('--no-private', 'Mark normal')
     .option('--show-as <status>', 'free, tentative, busy, oof or workingElsewhere')
     .option('--owner <email>', 'Act on this calendar as its delegate')
     .action(async (opts) => {
@@ -111,7 +114,7 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
         const result = await ctx.calendarWrite.createEvent({
           subject: opts.subject, start: opts.start, end: opts.end, attendees: opts.attendees, optionalAttendees: opts.optional,
           location: opts.location, body: opts.body, teamsMeeting: opts.teams,
-          recordAutomatically: opts.record, showAs: opts.showAs, calendarOwner: opts.owner,
+          recordAutomatically: opts.record, private: opts.private, showAs: opts.showAs, calendarOwner: opts.owner,
         });
         outputResult({ fileName: 'event-created', data: result, summary: changeSummary(result) });
       } catch (error) { handleCliError(error); }
@@ -130,12 +133,14 @@ export function registerCalendarWriteCommands(calendar: Command, ctx: ServiceCon
     .option('--no-teams', 'Do not add a Teams link')
     .option('--record', 'Record automatically')
     .option('--no-record', 'Stop automatic recording')
+    .option('--private', 'Mark private: hidden from people who can see your calendar, not from a delegate allowed to see private items; attendees added later receive the text')
+    .option('--no-private', 'Mark normal')
     .option('--owner <email>', 'Act on this calendar as its delegate')
     .action(async (eventId: string, opts) => {
       try {
         const result = await ctx.calendarWrite.updateEvent({
           eventId, subject: opts.subject, start: opts.start, end: opts.end, location: opts.location, body: opts.body,
-          attendees: opts.attendees, optionalAttendees: opts.optional, teamsMeeting: opts.teams, recordAutomatically: opts.record, calendarOwner: opts.owner,
+          attendees: opts.attendees, optionalAttendees: opts.optional, teamsMeeting: opts.teams, recordAutomatically: opts.record, private: opts.private, calendarOwner: opts.owner,
         });
         outputResult({ fileName: 'event-updated', data: result, summary: changeSummary(result) });
       } catch (error) { handleCliError(error); }
