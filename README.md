@@ -236,7 +236,7 @@ Each integration has comprehensive documentation with quick start, configuration
 - [REST API](docs/documentation/REST_API.md)
 
 ### Development & Technical Guides
-- [Development Guide (CLAUDE.md)](CLAUDE.md) - Architecture, patterns, contributing
+- [Development Guide (AGENTS.md)](AGENTS.md) - Architecture, patterns, contributing
 - [Release Process](docs/documentation/RELEASE_PROCESS.md) - Publishing workflow
 - [Migration Guide](MIGRATION_GUIDE.md) - Upgrading between major versions
 

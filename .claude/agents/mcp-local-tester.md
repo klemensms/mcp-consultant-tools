@@ -95,7 +95,7 @@ Live mode env for live runs:
 | Package | Env vars |
 |---------|----------|
 | powerplatform, powerplatform-data, powerplatform-customization | `POWERPLATFORM_URL`, `POWERPLATFORM_CLIENT_ID`, `POWERPLATFORM_TENANT_ID`, optional `POWERPLATFORM_CLIENT_SECRET` |
-| others | read the package's `CLAUDE.md` or `.mcp.json.example` |
+| others | read the package's `AGENTS.md` or `.mcp.json.example` |
 
 ---
 
