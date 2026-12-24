@@ -170,6 +170,8 @@ export interface EventChangeResult {
   teamsJoinUrl?: string;
   /** Create and update only: the Teams meeting in one line, a WARNING when its link was lost or never came. */
   teams?: string;
+  /** Create and update only: normal, private, personal or confidential, as Outlook reports it after the change. */
+  sensitivity?: string;
   /** Only when recordAutomatically was asked for. */
   recording?: string;
 }

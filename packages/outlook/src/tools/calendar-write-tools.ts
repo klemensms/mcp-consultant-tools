@@ -25,6 +25,8 @@ const owner = z.string().optional().describe(
 const record = z.boolean().optional().describe(
   'Record the Teams meeting automatically when it starts (default false). Records video too. Your own calendar only.'
 );
+const PRIVATE_NOTE = 'Private hides the details from people who can see your calendar, but not from a delegate allowed to see private items; ' +
+  'attendees added later receive the event text.';
 const CHANGE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
 
 export function registerCalendarWriteTools(server: any, ctx: ServiceContext): void {
@@ -32,7 +34,8 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
   server.tool(
     'calendar-create-event',
     'Create an appointment, or a meeting with attendees. A meeting with attendees gets a Teams link unless teamsMeeting is false, ' +
-      'and the invitations go out at once. Returns hasTeamsLink and teamsJoinUrl: check them.' + SWITCHES,
+      'and the invitations go out at once. Returns hasTeamsLink and teamsJoinUrl (check them) and sensitivity. ' +
+      PRIVATE_NOTE + SWITCHES,
     {
       subject: z.string(),
       start: when('Start'),
@@ -43,6 +46,7 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
       body: z.string().optional().describe('Invitation text (plain text)'),
       teamsMeeting: z.boolean().optional().describe('Add a Teams link (default: yes when there are attendees)'),
       recordAutomatically: record,
+      private: z.boolean().optional().describe('true marks the event private, false normal. Left out: not set.'),
       showAs: z.enum(['free', 'tentative', 'busy', 'oof', 'workingElsewhere']).optional(),
       calendarOwner: owner,
     },
@@ -58,7 +62,8 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
       'or its seriesMasterId to change the whole series. For a meeting with attendees the update goes out at once. ' +
       'A new body on a Teams meeting keeps the Teams block under your text: Outlook switches the meeting off, and its join link dies, ' +
       'when the join URL leaves the body. An event that gains its first attendees gets a Teams link unless teamsMeeting is false. ' +
-      'Returns hasTeamsLink and teamsJoinUrl: check them.' + SWITCHES,
+      'Returns hasTeamsLink and teamsJoinUrl (check them) and sensitivity. ' +
+      PRIVATE_NOTE + SWITCHES,
     {
       eventId: z.string().describe('Event id, or a seriesMasterId for the whole series'),
       subject: z.string().optional(),
@@ -71,6 +76,7 @@ export function registerCalendarWriteTools(server: any, ctx: ServiceContext): vo
       teamsMeeting: z.boolean().optional().describe(
         'true adds a Teams link to an event without one. Default: yes when the event gains its first attendees. false on a Teams meeting is refused.'
       ),
+      private: z.boolean().optional().describe('true marks the event private, false normal. Left out: unchanged.'),
       recordAutomatically: record,
       calendarOwner: owner,
     },
