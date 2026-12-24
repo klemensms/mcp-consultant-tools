@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { z } from 'zod';
+import { registerCalendarWriteTools } from '../../tools/calendar-write-tools.js';
 import { CalendarWriteService } from '../calendar-write-service.js';
 import { recordingGraph, graphError } from '../../__tests__/graph-recorder.js';
 import { CALENDAR_SWITCHES } from '../../permissions.js';
@@ -57,15 +59,35 @@ describe('the private option', () => {
     expect((await svc.updateEvent({ eventId: 'EVT1', private: true })).sensitivity).toBe('normal');
   });
 
+  it('reads the sensitivity with the event, for an update that sends no change to it', async () => {
+    on('WRITE');
+    const { svc, requests } = calendar({ ...EVENT, sensitivity: 'private' });
+    const result = await svc.updateEvent({ eventId: 'EVT1', recordAutomatically: false });
+    expect(requests.map((r) => r.method)).toEqual(['GET']);
+    expect(requests[0].query.$select.split(',')).toContain('sensitivity');
+    expect(result.sensitivity).toBe('private');
+  });
+
+  it.each(['calendar-create-event', 'calendar-update-event'])('%s takes private, and keeps it absent when left out', (name) => {
+    const schemas: Record<string, any> = {};
+    registerCalendarWriteTools({ tool: (tool: string, _text: string, schema: any) => { schemas[tool] = schema; } }, {} as any);
+    const parse = (extra: object) => z.object(schemas[name]).parse({ ...CREATE, eventId: 'EVT1', ...extra });
+    expect(parse({ private: true })).toHaveProperty('private', true);
+    expect(parse({ private: false })).toHaveProperty('private', false);
+    expect(parse({})).not.toHaveProperty('private');
+  });
+
   it('leaves the sensitivity out when the event could not be read after the change', async () => {
     on('WRITE');
     let reads = 0;
+    const online = { ...EVENT, isOnlineMeeting: true, onlineMeeting: { joinUrl: 'https://teams.example.com/l/meetup-join/abc' } };
     const graph = recordingGraph((r) => {
       if (r.method === 'PATCH') return { id: 'EVT1' };
-      return reads++ === 0 ? EVENT : graphError(500, 'x', 'down');
+      return reads++ === 0 ? online : graphError(500, 'x', 'down');
     });
     const svc = new CalendarWriteService({ getGraphClient: () => graph.client });
     expect(await svc.updateEvent({ eventId: 'EVT1', private: true })).not.toHaveProperty('sensitivity');
+    expect(graph.requests.filter((r) => r.method === 'GET').length).toBeGreaterThan(1);
   });
 
   it('needs the invite switch on a meeting with attendees, like any other change', async () => {
